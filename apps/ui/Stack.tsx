@@ -15,6 +15,7 @@ import {
 } from "@cornerstonejs/core";
 import { init as initLoader, wadouri } from "@cornerstonejs/dicom-image-loader";
 import type { Series } from "./dicom";
+import type { StudyDownloads } from "./preload";
 import type { SavedSeries } from "../shared";
 
 import { utilities } from "@cornerstonejs/metadata";
@@ -29,15 +30,19 @@ function setup() {
 }
 export default function Stack({
   series,
-  studyId,
+  downloads,
+  retry,
 }: {
   series: Series | SavedSeries;
-  studyId: string;
+  downloads?: StudyDownloads;
+  retry: number;
 }) {
   const element = useRef<HTMLDivElement>(null),
     viewport = useRef<Types.IStackViewport | null>(null);
   const max = series.slices.length - 1,
-    first = Math.floor((max + 1) / 2);
+    first =
+      downloads?.positions.get(series as SavedSeries) ??
+      Math.floor((max + 1) / 2);
   const [index, setIndex] = useState(first),
     [displayed, setDisplayed] = useState(-1),
     [error, fail] = useState(false),
@@ -79,15 +84,13 @@ export default function Stack({
       });
       const vp = engine.getViewport("slices") as Types.IStackViewport;
       viewport.current = vp;
+      const prepared = new Set<string>();
+      const scope = crypto.randomUUID();
+      if (downloads) downloads.prioritize(series as SavedSeries);
       ids = series.slices.map((slice) =>
         "file" in slice
           ? wadouri.fileManager.add(slice.file)
-          : "wadouri:" +
-            location.origin +
-            "/api/studies/" +
-            studyId +
-            "/dicom/" +
-            slice.id,
+          : "wadouri:" + scope + "/" + slice.id,
       );
       observer = new ResizeObserver(() => {
         if (!disposed && loaded >= 0) engine?.resize(true, true);
@@ -101,6 +104,17 @@ export default function Stack({
         try {
           while (!disposed && loaded !== target.current) {
             const next = target.current;
+            const slice = series.slices[next];
+            if ("id" in slice && !prepared.has(slice.id)) {
+              const blob = await downloads!.read(slice.id);
+              if (disposed) break;
+              if (next !== target.current) continue;
+              const buffer = await blob.arrayBuffer();
+              if (disposed) break;
+              await utilities.addDicomPart10Instance(ids[next], buffer);
+              prepared.add(slice.id);
+              if (disposed) break;
+            }
             if (loaded < 0) await vp.setStack(ids, next);
             else await vp.setImageIdIndex(next);
             if (disposed) break;
@@ -113,6 +127,7 @@ export default function Stack({
               initial.current = { ...range };
               setVoi({ ...range });
             }
+            downloads?.positions.set(series as SavedSeries, next);
             loaded = next;
             vp.render();
             setDisplayed(next);
@@ -141,7 +156,10 @@ export default function Stack({
       engine?.destroy();
       if (!busy) release();
     };
-  }, [series, studyId]);
+  }, [series, downloads]);
+  useEffect(() => {
+    if (retry) pump.current();
+  }, [retry]);
   function scale(next: number) {
     const vp = viewport.current;
     if (!vp) return;
@@ -209,10 +227,13 @@ export default function Stack({
         onLostPointerCapture={() => (drag.current = null)}
       >
         <div ref={element} className="dicom-canvas" />
+        {displayed >= 0 && displayed !== index && !error && (
+          <small className="opening">Abriendo corte {index + 1}…</small>
+        )}
         {error ? (
           <span role="alert">No se pudo leer el corte. Probá otro.</span>
         ) : (
-          displayed !== index && <span>Abriendo corte…</span>
+          displayed < 0 && <span>Abriendo corte…</span>
         )}
       </div>
       <div className="row slices">

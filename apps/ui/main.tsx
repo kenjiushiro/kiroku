@@ -62,10 +62,12 @@ type Session = { mode: "demo" | "google"; owner: boolean; expires: number };
 const loginResult = new URLSearchParams(location.search).get("login");
 if (loginResult) history.replaceState(null, "", "/" + location.hash);
 function Modal({
+  detail,
   title,
   close,
   children,
 }: {
+  detail?: boolean;
   title: string;
   close: () => void;
   children: React.ReactNode;
@@ -77,14 +79,25 @@ function Modal({
     return () => el.close();
   }, []);
   return (
-    <dialog ref={ref} onCancel={close} aria-label={title}>
-      <div className="row modalTitle">
-        <h2 className="grow">{title}</h2>
-        <button onClick={close} aria-label="Cerrar">
-          <X />
-        </button>
-      </div>
-      <div className="body">{children}</div>
+    <dialog
+      ref={ref}
+      className={detail ? "study-dialog" : undefined}
+      onCancel={close}
+      aria-label={title}
+    >
+      {detail ? (
+        children
+      ) : (
+        <>
+          <div className="row modalTitle">
+            <h2 className="grow">{title}</h2>
+            <button onClick={close} aria-label="Cerrar">
+              <X />
+            </button>
+          </div>
+          <div className="body">{children}</div>
+        </>
+      )}
     </dialog>
   );
 }
@@ -494,6 +507,7 @@ function App() {
             )}
             {(editing || current) && (
               <Modal
+                detail={!editing}
                 key={String(editing) + id}
                 title={
                   editing
@@ -519,6 +533,8 @@ function App() {
                     <Detail
                       s={current}
                       all={studies}
+                      visible={visible}
+                      close={() => show()}
                       refresh={refresh}
                       edit={() => edit(true)}
                       open={show}

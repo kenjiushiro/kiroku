@@ -91,20 +91,72 @@ try {
   });
   await button("DICOM guardado · 7 series");
   await ready();
-  assert.equal(requests.length, 1);
+  await p.getByText("139 cortes listos").waitFor({ timeout: 30000 });
+  assert.equal(requests.length, 139);
+  assert.equal(new Set(requests).size, 139);
   assert.equal(await p.locator("output").textContent(), "6 / 10");
   await p.locator(".dicom-panel select").selectOption("6");
   await ready();
   await button("Corte siguiente");
   await ready();
   assert.equal(await p.locator("output").textContent(), "17 / 30");
-  assert.equal(requests.length, 3);
+  await p.setViewportSize({ width: 1536, height: 960 });
+  await button("Informe.pdf");
+  await p.locator(".surface canvas").waitFor();
+  await button("DICOM guardado · 7 series");
+  await ready();
+  assert.equal(await p.locator("output").textContent(), "17 / 30");
+  for (let i = 0; i < 7; i++) {
+    await p.locator(".dicom-panel select").selectOption(String(i));
+    await ready();
+    await button("Corte siguiente");
+    await ready();
+  }
+  await button("Ocultar detalles");
+  await p.locator(".study-sidebar").waitFor({ state: "hidden" });
+  await button("Mostrar detalles");
+  await ready();
+  assert.equal(requests.length, 139);
   await p
     .locator(".dicom-stage")
     .evaluate((el) => el.scrollIntoView({ block: "center" }));
   await p.screenshot({ path: ".local/dicom-saved.png" });
+  // Simulate a failure on the initial slice, then retry without re-fetching the other 138.
+  await p.reload();
+  let failed = false;
+  await p.route("**/api/studies/*/dicom/*", (route) => {
+    if (failed) return route.continue();
+    failed = true;
+    return route.fulfill({ status: 503 });
+  });
+  await button("DICOM guardado · 7 series");
+  await p
+    .getByText("138 / 139 cortes", { exact: false })
+    .waitFor({ timeout: 30000 });
+  await button("Reintentar (1)");
+  await p.getByText("139 cortes listos").waitFor();
+  await ready();
+  assert.equal(requests.length, 279);
+  // Leave all six workers waiting and verify closing cancels the queue.
+  await p.reload();
+  const blocked = [];
+  const started = Promise.withResolvers();
+  await p.route("**/api/studies/*/dicom/*", (route) => {
+    blocked.push(route);
+    if (blocked.length === 6) started.resolve();
+  });
+  await button("DICOM guardado · 7 series");
+  await p.getByText("0 / 139 cortes", { exact: false }).waitFor();
+  await Promise.race([started.promise, p.waitForTimeout(3000)]);
+  assert.equal(blocked.length, 6);
+  await button("Cerrar");
+  await p.locator("dialog").waitFor({ state: "detached" });
+  for (const route of blocked) await route.abort().catch(() => {});
+  assert.equal(requests.length, 285);
   assert.deepEqual(errors, []);
-  console.log("PDF + JPEG + saved DICOM OK, 3 requests for 3 slices");
+  console.log(
+    "PDF + JPEG + saved DICOM OK, 139 slices preloaded once across series and files",
+  );
 } catch (e) {
   console.log(await p.locator("[role=alert]").allTextContents());
   throw e;
