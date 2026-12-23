@@ -1,0 +1,172 @@
+import { persistDicom } from "./persist-dicom.ts";
+import { PrismaClient, Prisma } from "@prisma/client";
+import { fields, schema, empty, type Meta, type Study } from "../shared.ts";
+import { storage, inspect, Invalid, type Upload } from "./storage.ts";
+import { local } from "./profile.ts";
+export const db = new PrismaClient({ datasourceUrl: local.database });
+const include = {
+  _count: { select: { series: true } },
+  files: {
+    select: { id: true, name: true, bytes: true, mime: true },
+    orderBy: { name: "asc" },
+  },
+  physician: true,
+  institution: true,
+  region: true,
+} as const;
+function view(s: Prisma.StudyGetPayload<{ include: typeof include }>): Study {
+  const { id, version, sources, files } = s;
+  return {
+    id,
+    seriesCount: s._count.series,
+    version,
+    sources: sources as Record<string, string>,
+    files,
+    ...schema.parse({
+      type: s.type,
+      category: s.category,
+      side: s.side,
+      specialty: s.specialty,
+      tags: s.tags,
+      date: s.date?.toISOString().slice(0, 10) ?? null,
+      physician: s.physician?.name ?? null,
+      institution: s.institution?.name ?? null,
+      region: s.region?.name ?? null,
+    }),
+  };
+}
+export async function list() {
+  return (
+    await db.study.findMany({
+      include,
+      orderBy: [{ date: { sort: "desc", nulls: "last" } }, { id: "desc" }],
+    })
+  ).map(view);
+}
+export async function get(id: string) {
+  return view(await db.study.findUniqueOrThrow({ where: { id }, include }));
+}
+const link = (name: string | null) =>
+  name ? { connectOrCreate: { where: { name }, create: { name } } } : undefined;
+export type Input = {
+  meta: Partial<Meta>;
+  files: Upload[];
+  dicom?: { path: string }[];
+  id?: string;
+  version?: number;
+  verified?: string[];
+  extracted?: string[];
+};
+export async function saveBatch(
+  entries: Input[],
+  actor: "owner" | "agent" | "inventory" = "owner",
+) {
+  const written: string[] = [];
+  try {
+    const jobs = [];
+    for (const entry of entries) {
+      const old = entry.id ? await get(entry.id) : null;
+      if (old && entry.version !== old.version)
+        throw new Invalid("El estudio cambió. Volvé a abrirlo.");
+      const values = schema.parse({
+        ...empty,
+        ...(old ? Object.fromEntries(fields.map((k) => [k, old[k]])) : {}),
+        ...schema.partial().parse(entry.meta),
+      });
+      const sources = { ...old?.sources };
+      for (const k of fields) {
+        const changed = JSON.stringify(old?.[k]) !== JSON.stringify(values[k]);
+        if (actor === "agent" && changed && sources[k] === "Verificado")
+          throw new Invalid("Campo verificado.");
+        if (!values[k] || !String(values[k])) delete sources[k];
+        else if (entry.verified?.includes(k) && actor === "owner")
+          sources[k] = "Verificado";
+        else if (changed)
+          sources[k] =
+            actor === "agent"
+              ? "Agente"
+              : actor === "inventory"
+                ? "Inventario"
+                : entry.extracted?.includes(k)
+                  ? "Extraído"
+                  : "Manual";
+      }
+      const files = [];
+      for (const file of entry.files) {
+        const record = await inspect(file);
+        await storage.save(record.id, file.buffer);
+        written.push(record.id);
+        files.push(record);
+      }
+      const { date, physician, institution, region, ...rest } = values;
+      const data = {
+        ...rest,
+        sources,
+        date: date ? new Date(date) : null,
+        files: { create: files },
+      };
+      jobs.push({
+        old,
+        data,
+        physician,
+        institution,
+        region,
+        dicom: entry.dicom,
+      });
+    }
+    const prepared = jobs;
+    return await db.$transaction(
+      async (tx) => {
+        const results = [];
+        for (const {
+          old,
+          data,
+          physician,
+          institution,
+          region,
+          dicom,
+        } of prepared) {
+          const relations = {
+            physician: link(physician),
+            institution: link(institution),
+            region: link(region),
+          };
+          const row = old
+            ? await tx.study.update({
+                where: { id: old.id, version: old.version },
+                data: {
+                  ...data,
+                  version: { increment: 1 },
+                  physician: relations.physician ?? { disconnect: true },
+                  institution: relations.institution ?? { disconnect: true },
+                  region: relations.region ?? { disconnect: true },
+                },
+                include,
+              })
+            : await tx.study.create({
+                data: { ...data, ...relations },
+                include,
+              });
+          if (dicom?.length) {
+            await persistDicom(tx, row.id, dicom, written);
+            results.push(
+              view(
+                await tx.study.findUniqueOrThrow({
+                  where: { id: row.id },
+                  include,
+                }),
+              ),
+            );
+          } else results.push(view(row));
+        }
+        return results;
+      },
+      { timeout: entries.some((e) => e.dicom?.length) ? 120000 : 15000 },
+    );
+  } catch (e) {
+    await Promise.allSettled(written.map((id) => storage.remove(id)));
+    if (e instanceof Prisma.PrismaClientKnownRequestError && e.code === "P2002")
+      throw new Invalid("Archivo duplicado. No se guardaron cambios.");
+    throw e;
+  }
+}

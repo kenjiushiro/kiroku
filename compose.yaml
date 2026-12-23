@@ -1,0 +1,19 @@
+name: kiroku-local
+services:
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: kiroku
+      POSTGRES_DB: kiroku
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?}
+    ports:
+      - "127.0.0.1:55439:5432"
+    volumes:
+      - data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "kiroku"]
+      interval: 2s
+      timeout: 3s
+      retries: 15
+volumes:
+  data:

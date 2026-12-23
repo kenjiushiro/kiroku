@@ -1,0 +1,15 @@
+**
+!package.json
+!package-lock.json
+!tsconfig.json
+!apps/
+!apps/**
+!prisma/
+!prisma/**
+!scripts/
+!scripts/approve.ts
+**/node_modules
+**/dist
+**/.env*
+**/.local
+**/*.agekey

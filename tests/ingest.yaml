@@ -1,0 +1,10 @@
+services:
+  migrate:
+    image: kiroku:local-test
+  kiroku-ingest:
+    image: kiroku:local-test
+    volumes:
+      - ${CHECK_DATA:?}:/app/.local/private
+    ports: ["127.0.0.1::4319"]
+networks:
+  agent: !override {}

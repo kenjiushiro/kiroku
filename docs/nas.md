@@ -1,0 +1,71 @@
+# Kiroku en KenjiNAS
+
+Destino público previsto `https://kiroku.kenjiushiro.com`. El acceso a los estudios queda reservado al dueño. El Compose del NAS arranca sin túnel. No publiques el puerto 4317, el de PostgreSQL ni el servidor de desarrollo de la Mac.
+
+## Preparar sin publicar
+
+1. Descomprimí el paquete en una carpeta privada del NAS, por ejemplo `/volume2/docker/kiroku`. Usá una cuenta sin privilegios de root con acceso a Docker Compose v2, OpenSSL y permisos de escritura. Excluí `.env.nas`, `.local` y los ZIP de los inventarios compartidos. La instalación arranca vacía. Para que el usuario de Docker pueda leer el código, extraé el paquete con permisos de lectura dentro de una carpeta privada. Desde la carpeta padre, para una instalación nueva, usá lo siguiente.
+
+   ```sh
+   (
+     set -eu
+     mkdir -m 700 kiroku
+     umask 022
+     tar -xzf kiroku-nas.tar.gz -C kiroku --strip-components=1
+   )
+   cd kiroku
+   ```
+
+2. Ejecutá `sh scripts/nas-init.sh` una sola vez. Crea la carpeta privada y dos contraseñas aleatorias. Conservá el archivo con permisos 600. Completá en `.env.nas` los dos campos vacíos.
+3. Para `GOOGLE_CLIENT_ID` usá el ID del cliente web de Kiroku y para `OWNER_EMAIL` la cuenta autorizada. Google Identity Services usa el origen JavaScript HTTPS ya configurado. No hace falta un secreto para ese botón.
+4. Activá la verificación en dos pasos de Google. Conservá las directivas de caché privadas del servidor y el encabezado X-Forwarded-Proto del túnel. La pantalla de ingreso es pública. La API exige una sesión de Google del dueño aprobada en el NAS.
+5. En la raíz, ejecutá los siguientes comandos. Revisá que la app y PostgreSQL estén saludables, que las migraciones terminen con código 0 y que no haya asignaciones de puertos al host. La prueba interna espera un 403 sin token.
+
+```sh
+sh scripts/nas.sh config -q
+sh scripts/nas.sh build app
+sh scripts/nas.sh up -d --no-build --wait
+sh scripts/nas.sh ps -a
+```
+
+## Publicación después de revisar los controles
+
+Creá un [Cloudflare Tunnel administrado](https://developers.cloudflare.com/cloudflare-one/networks/connectors/cloudflare-tunnel/get-started/create-remote-tunnel/) exclusivo para Kiroku. En la ruta de aplicación publicada apuntá `kiroku.kenjiushiro.com` a **HTTP** `http://app:4317`. Mantené el Host original. Forzá HTTPS en el borde. El conector corre en la misma red Docker que la app. No uses localhost como destino.
+
+Guardá únicamente el valor del token de ese túnel en `.local/nas/tunnel.token` con permisos 600 y el mismo dueño que creó `.env.nas`. Usá un editor privado. No lo pegues en el chat, en Git ni como argumento de terminal. El conector comparte la versión fijada en el inventario de Gastón y usa su propio token y red.
+
+```sh
+chmod 600 .local/nas/tunnel.token
+sh scripts/nas.sh --profile tunnel up -d --no-build cloudflared
+```
+
+- Para probar el contenedor ejecutá `sh scripts/nas.sh exec -T app node --input-type=module < scripts/check-nas.mjs`. Desde una máquina con Node podés comprobar el dominio con `node scripts/check-nas.mjs --public`.
+- Desde otra red, en incógnito, comprobá que la raíz muestra el ingreso y `/api/studies` responde 401. Otra cuenta debe quedar afuera.
+- Completá el login de Google dentro de Kiroku. Sólo en la primera instalación vacía, cuando la pantalla pida aprobación y después de iniciar vos el flujo, ejecutá `sh scripts/nas.sh exec -T app node --import tsx scripts/approve.ts` antes de diez minutos. Volvé a entrar con Google.
+- Probá un estudio sintético con un informe y DICOM, reiniciá la app y comprobá lectura, cierre de sesión y restauración. Revisá el [límite de carga de Cloudflare](https://developers.cloudflare.com/network/maximum-upload-size/) antes de enviar carpetas grandes. La importación DICOM actual envía la carpeta en una sola solicitud.
+- Para cortar el acceso público ejecutá `sh scripts/nas.sh --profile tunnel stop cloudflared` y deshabilitá la ruta en Cloudflare. Esto conserva el catálogo y los originales.
+
+## Operación
+
+La base vive en el volumen `kiroku-nas_pgdata` y los archivos en `.local/nas/private/files`. No uses `down -v` sobre la instalación. Las copias ZIP están sin cifrar. Con Python 3.11+ y Docker ejecutá desde la raíz lo siguiente y sustituí NOMBRE por el archivo generado.
+
+```sh
+python3 scripts/backup.py create --nas
+python3 scripts/backup.py verify .local/backups/NOMBRE.zip
+```
+
+Antes de actualizar, verificá la copia y guardala en almacenamiento privado fuera del NAS. Detené túnel y app, actualizá el código sin reemplazar `.env.nas` ni `.local`, repetí el build y el arranque privado y revisá las migraciones antes de reactivar el túnel.
+
+Para recuperar usá una instalación limpia sin volumen previo. Inicializá la configuración con la misma identidad, arrancá sólo `sh scripts/nas.sh up -d --wait db` y restaurá antes de migrar. Cada comando debe terminar correctamente. El destino files debe estar ausente.
+
+```sh
+(
+  set -eu
+  test ! -e .local/nas/private/files
+  python3 scripts/backup.py restore /ruta/NOMBRE.zip --out .local/recuperado
+  sh scripts/nas.sh exec -T db pg_restore -U kiroku -d kiroku --single-transaction --exit-on-error --no-owner --no-acl < .local/recuperado/database.dump
+  mv .local/recuperado/files .local/nas/private/files
+)
+```
+
+Volvé a la fase de arranque privado. Conservá el ZIP en un lugar restringido y retirá el volcado temporal después de validar la recuperación.

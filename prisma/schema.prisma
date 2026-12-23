@@ -1,0 +1,95 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model Study {
+  id            String            @id @default(uuid())
+  date          DateTime?         @db.Date
+  category      String?
+  type          String?
+  specialty     String?
+  side          String?
+  tags          String[]
+  sources       Json
+  physician     Physician?        @relation(fields: [physicianId], references: [id])
+  physicianId   String?
+  institution   Institution?      @relation(fields: [institutionId], references: [id])
+  institutionId String?
+  region        AnatomicalRegion? @relation(fields: [regionId], references: [id])
+  regionId      String?
+  version       Int               @default(1)
+  createdAt     DateTime          @default(now())
+  files         Attachment[]
+  dicomUid      String?           @unique
+  series        Series[]
+
+  @@index([date, id])
+}
+
+model Institution {
+  id      String  @id @default(uuid())
+  name    String  @unique
+  studies Study[]
+}
+
+model Physician {
+  id      String  @id @default(uuid())
+  name    String  @unique
+  studies Study[]
+}
+
+model AnatomicalRegion {
+  id      String  @id @default(uuid())
+  name    String  @unique
+  studies Study[]
+}
+
+model Attachment {
+  id      String @id
+  studyId String
+  study   Study  @relation(fields: [studyId], references: [id])
+  name    String
+  mime    String
+  bytes   Int
+  sha256  String @unique
+
+  @@index([studyId])
+}
+
+model Series {
+  id          String          @id @default(uuid())
+  uid         String          @unique
+  studyId     String
+  study       Study           @relation(fields: [studyId], references: [id])
+  number      Int
+  description String
+  instances   DicomInstance[]
+
+  @@index([studyId, number])
+}
+
+model DicomInstance {
+  id       String  @id
+  uid      String  @unique
+  seriesId String
+  series   Series  @relation(fields: [seriesId], references: [id])
+  instance Int
+  position Float[]
+  normal   Float[]
+  bytes    Int
+  sha256   String  @unique
+
+  @@index([seriesId])
+}
+
+model Owner {
+  id         Int      @id @default(1)
+  subject    String
+  email      String
+  approvedAt DateTime @default(now())
+}

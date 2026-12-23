@@ -1,0 +1,21 @@
+{
+  "name": "@kiroku/ui",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@cornerstonejs/core": "^5.29.8",
+    "@cornerstonejs/dicom-image-loader": "^5.29.8",
+    "@cornerstonejs/metadata": "^5.29.8",
+    "dicom-parser": "^1.8.21",
+    "events": "^3.3.0",
+    "lucide-react": "1.14.0",
+    "pdfjs-dist": "5.4.624",
+    "react": "19.2.5",
+    "react-dom": "19.2.5"
+  },
+  "devDependencies": {
+    "@types/react": "^19",
+    "@types/react-dom": "^19",
+    "vite": "7.3.6"
+  }
+}

@@ -1,0 +1,92 @@
+name: kiroku-nas
+x-runtime: &runtime
+  image: kiroku:nas
+  build: .
+  read_only: true
+  tmpfs:
+    - /tmp:size=128m,mode=1777
+  cap_drop: [ALL]
+  security_opt: [no-new-privileges:true]
+  user: "${KIROKU_UID:?}:${KIROKU_GID:?}"
+  environment: &environment
+    NODE_ENV: production
+    AUTH_MODE: google
+    DATABASE_URL: postgresql://kiroku:${KIROKU_PASSWORD:?}@db:5432/kiroku?schema=kiroku_private
+services:
+  db:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: kiroku
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?}
+      KIROKU_PASSWORD: ${KIROKU_PASSWORD:?}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./deploy/init.sql:/docker-entrypoint-initdb.d/10-kiroku.sql:ro
+    networks: [data]
+    healthcheck:
+      test: [CMD-SHELL, "pg_isready -U postgres -d kiroku"]
+      interval: 3s
+      timeout: 3s
+      retries: 25
+  migrate:
+    <<: *runtime
+    command: ["./node_modules/.bin/prisma", "migrate", "deploy"]
+    networks: [data]
+    depends_on:
+      db: {condition: service_healthy}
+  app:
+    <<: *runtime
+    restart: unless-stopped
+    environment:
+      <<: *environment
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:?}
+      OWNER_EMAIL: ${OWNER_EMAIL:?}
+    volumes:
+      - ./.local/nas/private:/app/.local/private
+    networks: [data, web]
+    depends_on:
+      migrate: {condition: service_completed_successfully}
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:4317/auth/session').then(r=>process.exit(r.status===403?0:1))"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+  kiroku-ingest:
+    <<: *runtime
+    image: kiroku:ingest
+    profiles: [hermes]
+    restart: unless-stopped
+    command: ["node", "--import", "tsx", "apps/api/ingest.ts"]
+    environment:
+      <<: *environment
+      KIROKU_IMPORT_HASH: ${KIROKU_IMPORT_HASH:-}
+    volumes:
+      - ./.local/nas/private:/app/.local/private
+    networks: [data, agent]
+    depends_on:
+      migrate: {condition: service_completed_successfully}
+  cloudflared:
+    profiles: [tunnel]
+    image: cloudflare/cloudflared@sha256:1984c699f48667554b8249e4f4953bf3d217ec20a9f6974a3770fb79712087e4
+    command: tunnel --no-autoupdate run --token-file /run/secrets/tunnel
+    user: "${KIROKU_UID:?}:${KIROKU_GID:?}"
+    restart: unless-stopped
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    volumes:
+      - type: bind
+        source: ./.local/nas/tunnel.token
+        target: /run/secrets/tunnel
+        read_only: true
+        bind: {create_host_path: false}
+    networks: [web]
+    depends_on:
+      app: {condition: service_healthy}
+volumes:
+  pgdata:
+networks:
+  data: {internal: true}
+  web: {}
+  agent: {external: true, name: hermes_default}

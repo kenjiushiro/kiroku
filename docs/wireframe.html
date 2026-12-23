@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="es">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
+<title>Kiroku · Prototipo local</title>
+<style>
+*{box-sizing:border-box}
+:root{color-scheme:light;--bg:#f4f6f5;--fg:#183437;--paper:white;--edge:#dbe4e1;--muted:#536d70;--accent:#12695e;--tint:#e1f1eb}
+.dark{color-scheme:dark;--bg:#101919;--fg:#edf6f3;--paper:#192627;--edge:#344849;--muted:#acc0bf;--accent:#8be0ca;--tint:#24433f}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.5 system-ui}
+main,nav{max-width:900px;margin:auto;padding:0 20px}
+nav,.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+nav{padding-block:18px;border-bottom:1px solid var(--edge)}
+.brand{font-weight:750;font-size:22px;letter-spacing:-1px;margin-right:auto}
+.brand i{display:inline-block;width:19px;height:19px;border:5px double var(--accent);border-radius:50% 50% 50% 0;margin-right:8px}
+main{padding-block:28px 72px}
+h1{font-size:clamp(26px,5vw,36px);letter-spacing:-1px;margin:0 auto 0 0}
+h2{font-size:18px}p{margin:8px 0}
+small,label,.muted{font-size:14px;color:var(--muted)}
+button,input,select{color:inherit;font:inherit;padding:9px 13px;border:1px solid var(--edge);border-radius:12px;background:var(--paper);min-height:44px;min-width:0}
+button{cursor:pointer;font-size:14px;font-weight:550}
+button:hover,button:focus-visible{border-color:var(--accent)}
+button:disabled{opacity:.55;cursor:default}
+.primary{background:var(--accent);color:var(--paper);border-color:transparent}
+.flat{border-color:transparent;background:transparent;color:var(--accent)}
+section,.card{padding:18px;background:var(--paper);border:1px solid var(--edge);border-radius:16px;margin:12px 0}
+.card{display:flex;width:100%;text-align:left;gap:14px;align-items:center;font-size:16px}
+.card small{display:block;font-weight:400}
+.thumb{width:56px;height:68px;display:grid;place-items:center;background:var(--tint);color:var(--accent);font-size:11px;border-radius:8px;flex:none}
+.scan{background:repeating-radial-gradient(ellipse at 52% 55%,#48555d 0,#b6c3c9 4px,#273037 7px,#192227 12px);color:white;text-shadow:0 1px 4px black}
+.grow{flex:1}
+.cats{flex-wrap:nowrap;overflow:auto;margin:18px 0 8px;padding-bottom:4px}
+.cats button{border-radius:30px;white-space:nowrap}
+.year{margin:24px 0 8px;color:var(--muted);font-size:14px;letter-spacing:1px}
+table{width:100%;border-collapse:collapse;text-align:left;white-space:nowrap}
+td,th{padding:10px;border-bottom:1px solid var(--edge)}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(205px,100%),1fr));gap:14px}
+label select,label input:not([type=checkbox]){display:block;width:100%;color:var(--fg);margin-top:4px}
+input[type=checkbox]{min-height:auto;accent-color:var(--accent);width:19px;height:19px;vertical-align:middle}
+.check{display:block;padding:10px 0;font-size:16px;color:var(--fg)}
+.notice{color:var(--accent);font-weight:600;font-size:13px;margin-bottom:14px}
+.sheet{background:white;color:#27383c;padding:9%;max-width:540px;margin:16px auto;box-shadow:0 3px 15px #0001;border-radius:3px}
+.lines{height:90px;background:repeating-linear-gradient(#d7dede 0 5px,transparent 5px 18px);margin-top:28px}
+@media(max-width:540px){main,nav{padding-inline:14px}.card{padding:12px;gap:10px}.thumb{width:43px;height:58px}nav{gap:2px}button{padding-inline:10px}.row{gap:6px}}
+</style>
+<nav><span class="brand"><i></i>Kiroku</span><button class="flat" onclick="home()">Historial</button><button class="flat" onclick="grants()">Compartidos</button><button aria-label="Cambiar tema" onclick="document.documentElement.classList.toggle('dark')">◐</button></nav>
+<main><div class="notice">Prototipo local · Datos ficticios · Sin envíos</div><div id="app"></div></main>
+<script>
+const app=document.querySelector('#app')
+const cats=['Todos','Laboratorio','Imágenes','Endoscopías','Otros']
+const studies=[
+ ['2025-10-08','Resonancia','Hombro izquierdo',2,'Centro Norte','Dra. Demo','Traumatología'],
+ ['2025-09-12','Análisis de sangre','Hemograma',1,'Laboratorio Sur','Sin informar','Clínica médica'],
+ ['2024-12-02','Ecografía','Hombro derecho',2,'Centro Norte','Dra. Demo','Traumatología'],
+ ['2024-03-11','Endoscopía','Digestiva alta',3,'Centro Oeste','Sin informar','Gastroenterología'],
+ ['','Informe','Región desconocida',4,'Sin informar','Sin informar','Sin informar']]
+const date=s=>s[0]?s[0].split('-').reverse().join('/'):'Sin fecha'
+const title=s=>s[1]+' · '+s[2]
+const btn=(name,action,style='')=>`<button class="${style}" onclick="${action}">${name}</button>`
+const back=()=>btn('‹ Volver al historial','home()','flat')
+const norm=t=>t.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase()
+let cat=0,table=false,query='',advanced=false,filters={},grant
+const options={'Tipo':studies.map(s=>s[1]),'Profesional':['Dra. Demo'],'Institución':['Centro Norte','Laboratorio Sur','Centro Oeste'],'Especialidad':['Traumatología','Clínica médica','Gastroenterología'],'Región':['Hombro'],'Lado':['Izquierdo','Derecho']}
+function home(){
+ app.innerHTML=`<div class="row"><h1>Historial</h1>${btn('+ Importar','upload()','primary')}</div>
+ <div class="row cats">${cats.map((c,i)=>btn(c,'cat='+i+';home()',cat===i?'primary':'')).join('')}</div>
+ <div class="row"><input type="search" id="q" class="grow" placeholder="Buscar estudios" aria-label="Buscar estudios" oninput="query=this.value;results()">
+ ${btn('Filtros'+(Object.values(filters).some(Boolean)?' •':''),'advanced=!advanced;home()')}${btn(table?'Cronología':'Tabla','table=!table;home()')}</div>
+ ${advanced?`<section><div class="grid">${['Desde','Hasta',...Object.keys(options)].map(k=>`<label>${k}${options[k]?'<select><option value="">Todos</option>'+options[k].map(v=>'<option>'+v+'</option>').join('')+'</select>':'<input type="date">'}</label>`).join('')}</div>${btn('Limpiar','filters={};query=\'\';cat=0;home()','flat')}</section>`:''}
+ <div id="results"></div>`
+ document.querySelector('#q').value=query
+ document.querySelectorAll('.grid label').forEach(l=>{
+ const k=l.firstChild.textContent,field=l.lastChild
+ field.value=filters[k]||''
+ field.onchange=()=>{filters[k]=field.value;results()}
+ })
+ results()
+}
+function card(s){
+ let i=studies.indexOf(s)
+ return `<button class="card" onclick="detail(${i})"><span class="thumb ${s[3]===2?'scan':''}">${s[3]===2?'IMG':'PDF'}</span><span class="grow"><small>${date(s)} · ${cats[s[3]]}</small>${title(s)}<small>${s[4]}</small></span>›</button>`
+}
+function results(){
+ const matches=studies.filter(s=>(!cat||s[3]===cat)&&norm(s.join(' ')+' '+cats[s[3]]).includes(norm(query))&&Object.entries(filters).every(([k,v])=>!v||(k==='Desde'?s[0]>=v:k==='Hasta'?s[0]&&s[0]<=v:norm(s.join(' ')).includes(norm(v)))))
+ let year=''
+ document.querySelector('#results').innerHTML=!matches.length?'<p>Sin resultados. Probá quitar algún filtro.</p>':table?
+ `<section style="overflow:auto"><table><tr><th>Fecha</th><th>Estudio</th><th>Institución</th></tr>${matches.map(s=>`<tr><td>${date(s)}</td><td>${btn(title(s),'detail('+studies.indexOf(s)+')','flat')}</td><td>${s[4]}</td></tr>`).join('')}</table></section>`:
+ matches.map(s=>{let y=s[0].slice(0,4)||'Sin fecha';let h=y===year?'':'<h2 class="year">'+y+'</h2>';year=y;return h+card(s)}).join('')
+}
+function detail(i,image=false){
+ const s=studies[i]
+ app.innerHTML=back()+`<div class="row"><h1>${title(s)}</h1>${btn('Compartir','share('+i+')','primary')}</div>
+ <p class="muted">${date(s)} · ${s.slice(4).join(' · ')}</p>
+ <section><div class="row">${btn('Informe PDF','detail('+i+')',image?'':'primary')}${s[3]===2?btn('Captura','detail('+i+',true)',image?'primary':''):''}</div>
+ ${image?'<div class="scan" style="height:300px;margin-top:18px"></div>':`<div class="sheet"><small>DOCUMENTO DE EJEMPLO</small><h2>${s[1]}</h2>${s[4]}<div class="lines"></div></div>`}
+ <small>Vista simulada · Sin archivo real</small></section>
+ <h2>Datos del estudio</h2><p>Fecha · ${s[0]?'Verificada':'Desconocida'}</p><p>Tipo · Extraído, pendiente de revisión</p>
+ ${i===0?'<h2>Anteriores de hombro</h2>'+card(studies[2]):''}`
+ window.scrollTo(0,0)
+}
+function upload(){
+ app.innerHTML=back()+`<h1>Revisar importación</h1><section><b>Lote de ejemplo · 3 archivos</b><p>informe.pdf y captura.png · Agrupados</p><p>copia.pdf · Duplicado omitido</p></section>
+ <section><h2>Datos propuestos</h2><div class="grid"><label>Tipo · Extraído<input value="Resonancia"></label><label>Fecha · Desconocida<input type="date"></label><label>Región · Extraída<input value="Hombro"></label><label>Profesional · Desconocido<input></label><label>Etiquetas<input placeholder="Agregar etiqueta"></label></div>
+ <label class="check"><input type="checkbox"> Verifiqué los datos completados</label><small>Los campos vacíos quedan como desconocidos. Esta maqueta no guarda cambios.</small></section>${btn('Terminar revisión','home()','primary')}`
+}
+function share(i){
+ app.innerHTML=back()+`<h1>Compartir estudios</h1><section><b>Contenido de la invitación</b><label class="check"><input id="all" type="checkbox" onchange="document.querySelectorAll('.item').forEach(x=>x.checked=this.checked);count()"> Todo el historial actual</label>
+ ${studies.map((s,j)=>`<label class="check"><input class="item" type="checkbox" onchange="count()" ${i===j?'checked':''}> ${title(s)} · ${date(s)}</label>`).join('')}</section>
+ <section><label>Vencimiento<select id="expiry"><option>24 horas</option><option>7 días</option><option>30 días</option></select></label>
+ <label class="check"><input id="download" type="checkbox"> Permitir descargar originales</label><label class="check"><input id="pin" type="checkbox"> Pedir código adicional</label>
+ <small>Incluye los informes y capturas seleccionados. Los cambios futuros quedan fuera.</small></section>
+ <button class="primary" id="create" onclick="simulate()"></button>`
+ count()
+}
+function count(){
+ const n=document.querySelectorAll('.item:checked').length,b=document.querySelector('#create')
+ const all=document.querySelector('#all')
+ all.checked=n===studies.length
+ all.indeterminate=n>0&&!all.checked
+ b.disabled=!n;b.textContent='Simular invitación ('+n+')'
+}
+function simulate(){
+ const el=id=>document.getElementById(id)
+ grant={items:studies.filter((s,i)=>document.querySelectorAll('.item')[i].checked),duration:el('expiry').value,download:el('download').checked,pin:el('pin').checked}
+ grants()
+}
+function grants(){
+ app.innerHTML=back()+'<h1>Compartidos</h1>'+(grant?`<section><b>${grant.revoked?'Revocada':'Invitación simulada · '+grant.duration}</b>${grant.items.map(s=>'<p>'+title(s)+'</p>').join('')}
+ <p class="muted">${grant.download?'Con descarga':'Sin descarga'} · ${grant.pin?'Con código':'Sin código'} · Sin accesos</p>
+ ${grant.revoked?'':btn('Revocar','grant.revoked=true;grants()')}</section>`:'<p>No hay invitaciones. Abrí un estudio para simular una.</p>')
+}
+if(matchMedia('(prefers-color-scheme: dark)').matches)document.documentElement.classList.add('dark')
+home()
+</script>
+</html>

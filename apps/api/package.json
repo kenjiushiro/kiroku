@@ -1,0 +1,29 @@
+{
+  "name": "@kiroku/api",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "1.30.0",
+    "@nestjs/common": "11.1.28",
+    "@nestjs/core": "11.1.28",
+    "@nestjs/platform-express": "11.1.28",
+    "@prisma/client": "6.19.3",
+    "csv-parse": "^6",
+    "dicom-parser": "^1.8.21",
+    "express": "^5",
+    "jose": "6.2.4",
+    "multer": "2.2.0",
+    "pdf-lib": "^1.17.1",
+    "pdfjs-dist": "5.4.624",
+    "reflect-metadata": "^0.2",
+    "rxjs": "^7",
+    "sharp": "0.34.5",
+    "yauzl": "^3.2.0",
+    "zod": "3.25.76"
+  },
+  "devDependencies": {
+    "@types/express": "^5",
+    "@types/multer": "^2",
+    "@types/yauzl": "^2"
+  }
+}
