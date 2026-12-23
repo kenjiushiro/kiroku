@@ -118,6 +118,50 @@ test("Carga, integridad, edición, conflicto de versiones y duplicados", async (
   assert.equal((await get(s.id)).sources.type, "Verificado");
   assert.equal((await post(change)).status, 400);
   assert(matches(await get(s.id), { q: "ejemplo" }));
+  const [target]: Study[] = await (
+    await post({ meta: { ...meta, type: "Destino" } })
+  ).json();
+  t.after(() => cleanup(target.id));
+  const file = s.files[0].id;
+  const path = (study: Study) =>
+    "/api/studies/" + study.id + "/files/" + file + "/" + study.version;
+  const current = await get(s.id);
+  const remove = (study: Study) =>
+    request(path(study), {
+      method: "DELETE",
+      headers: { ...headers, ...auth },
+    });
+  assert.equal(
+    (await request(path(current), { method: "DELETE", headers })).status,
+    401,
+  );
+  assert.equal(
+    (await request(path(current), { method: "DELETE", headers: auth })).status,
+    403,
+  );
+  assert.equal((await remove(s)).status, 400);
+  assert.equal((await remove(target)).status, 404);
+  assert.equal((await get(target.id)).version, target.version);
+  const move = (version: number) =>
+    request(path(current) + "/move/" + target.id + "/" + version, {
+      method: "POST",
+      headers: { ...headers, ...auth },
+    });
+  assert.equal((await move(target.version + 1)).status, 400);
+  assert.equal((await move(target.version)).status, 201);
+  assert.equal((await get(s.id)).files.length, 0);
+  const moved = await get(target.id);
+  assert.equal(moved.files[0].id, file);
+  assert.equal(hash(await storage.read(file)), hash(pdf));
+  assert.equal((await post({ meta }, true)).status, 400);
+  assert.equal((await remove(moved)).status, 200);
+  assert.equal((await get(target.id)).files.length, 0);
+  await assert.rejects(storage.read(file), { code: "ENOENT" });
+  const reupload = await post(
+    { meta, id: s.id, version: (await get(s.id)).version },
+    true,
+  );
+  assert.equal(reupload.status, 201);
 });
 async function cleanup(id: string) {
   const study = await get(id);

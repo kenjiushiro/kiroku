@@ -1,6 +1,7 @@
 import "reflect-metadata";
 import {
   Controller,
+  Delete,
   Get,
   Post,
   Module,
@@ -18,7 +19,7 @@ import express, { type Request, type Response } from "express";
 import { Prisma } from "@prisma/client";
 import { z } from "zod";
 import { auth, origin } from "./auth.ts";
-import { db, get, list, saveBatch } from "./catalog.ts";
+import { db, get, list, saveBatch, changeAttachment } from "./catalog.ts";
 import { storage, limit, Invalid } from "./storage.ts";
 import { manifest, uploadDicom } from "./dicom.ts";
 import { local, production } from "./profile.ts";
@@ -67,6 +68,11 @@ class Errors {
     });
   }
 }
+const attachmentParams = z.object({
+  id: z.string().uuid(),
+  file: z.string().uuid(),
+  version: z.coerce.number().int().positive(),
+});
 @Controller("api/studies")
 class Studies {
   @Get() all() {
@@ -104,6 +110,21 @@ class Studies {
         "Content-Security-Policy": "default-src 'none'; sandbox",
       })
       .send(await storage.read(record.id));
+  }
+  @Delete(":id/files/:file/:version")
+  removeFile(@Param() params: Record<string, string>) {
+    return changeAttachment(attachmentParams.parse(params));
+  }
+  @Post(":id/files/:file/:version/move/:target/:targetVersion")
+  moveFile(@Param() params: Record<string, string>) {
+    return changeAttachment(
+      attachmentParams
+        .extend({
+          target: z.string().uuid(),
+          targetVersion: z.coerce.number().int().positive(),
+        })
+        .parse(params),
+    );
   }
   @Get(":id/files/:file") async file(
     @Param("id") studyId: string,

@@ -5,6 +5,8 @@ import {
   Minus,
   Plus,
   FolderOpen,
+  Trash2,
+  FolderInput,
 } from "lucide-react";
 import {
   GlobalWorkerOptions,
@@ -275,6 +277,46 @@ export function Detail({
       setProgress("");
     }
   }
+  const [moving, setMoving] = useState("");
+  const [destination, setDestination] = useState("");
+  const target = all.find((r) => r.id === destination && r.id !== s.id);
+  const describe = (study: Study) =>
+    [study.type, region(study), format(study.date), study.institution]
+      .filter(Boolean)
+      .join(" · ");
+  async function changeFile(to?: Study) {
+    if (!f || progress) return;
+    const question = to
+      ? `¿Mover «${f.name}» a ${describe(to)}?`
+      : `¿Eliminar definitivamente «${f.name}» de ${describe(s)}? Se conservarán el estudio, los demás adjuntos y las series DICOM.`;
+    if (!window.confirm(question)) return;
+    setProgress(to ? "Moviendo adjunto…" : "Eliminando adjunto…");
+    setError("");
+    setReceipt("");
+    try {
+      const path = url(s, f) + "/" + s.version;
+      const result = await api<{ warning?: string }>(
+        to ? path + "/move/" + to.id + "/" + to.version : path,
+        undefined,
+        to ? "POST" : "DELETE",
+      );
+      setMoving("");
+      setDestination("");
+      setReceipt(
+        to ? "Adjunto movido a " + describe(to) : "Adjunto eliminado.",
+      );
+      if (result.warning) setError(result.warning);
+      selectSeries(0);
+      setIdx(s.files.length === 1 && s.seriesCount ? -2 : 0);
+      await refresh().catch(() =>
+        setError("El cambio se guardó. Recargá el historial para verlo."),
+      );
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setProgress("");
+    }
+  }
   const viewing = idx === -2 ? saved : idx === -1 ? folder?.series : undefined;
   const related = all.filter(
     (r) =>
@@ -356,6 +398,62 @@ export function Detail({
           </button>
         ))}
       </div>
+      {f && (
+        <div className="row wrap attachment-actions">
+          {moving === f.id ? (
+            <>
+              <select
+                className="grow"
+                aria-label="Estudio de destino"
+                value={destination}
+                onChange={(e) => setDestination(e.target.value)}
+              >
+                <option value="">Elegí el estudio de destino</option>
+                {all
+                  .filter((r) => r.id !== s.id)
+                  .map((r) => (
+                    <option key={r.id} value={r.id}>
+                      {describe(r)}
+                    </option>
+                  ))}
+              </select>
+              <button disabled={!!progress} onClick={() => setMoving("")}>
+                Cancelar
+              </button>
+              <button
+                className="primary"
+                disabled={!target || !!progress}
+                onClick={() => changeFile(target)}
+              >
+                Mover
+              </button>
+            </>
+          ) : (
+            <>
+              {all.length > 1 && (
+                <button
+                  disabled={!!progress}
+                  onClick={() => {
+                    setMoving(f.id);
+                    setDestination("");
+                  }}
+                >
+                  <FolderInput />
+                  Mover a otro estudio
+                </button>
+              )}
+              <button
+                className="remove-file"
+                disabled={!!progress}
+                onClick={() => changeFile()}
+              >
+                <Trash2 />
+                Eliminar adjunto
+              </button>
+            </>
+          )}
+        </div>
+      )}
       {viewing?.[series] ? (
         <section className="dicom-panel">
           {idx === -1 && folder && (

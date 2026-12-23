@@ -148,6 +148,19 @@ test("DICOM privado, orden espacial, reimportación, integridad y lotes atómico
   const manifest = await (await read(base)).json();
   assert.equal(manifest.length, 2);
   const url = base + "/" + result.series[0].slices[0].id;
+  // A slice ID must never be accepted as an attachment, even with a valid version.
+  const studyUrl = origin + "/api/studies/" + a.id;
+  const { version } = await (await read(studyUrl)).json();
+  const attempted = await fetch(
+    url.replace("/dicom/", "/files/") + "/" + version,
+    {
+      method: "DELETE",
+      headers: { ...headers, cookie },
+    },
+  );
+  assert.equal(attempted.status, 404);
+  assert.deepEqual(await (await read(base)).json(), manifest);
+  assert.equal((await (await read(studyUrl)).json()).version, version);
   const file = await read(url);
   assert.equal(file.status, 200);
   assert.equal(file.headers.get("content-type"), "application/dicom");

@@ -1,8 +1,12 @@
 import type { Study } from "../shared";
-export async function api<T>(path: string, body?: FormData) {
+export async function api<T>(
+  path: string,
+  body?: FormData,
+  method = body ? "POST" : "GET",
+) {
   const res = await fetch(
     path,
-    body ? { method: "POST", headers: { "X-Kiroku": "1" }, body } : {},
+    method !== "GET" ? { method, headers: { "X-Kiroku": "1" }, body } : {},
   );
   if (res.status === 401) location.reload();
   if (!res.ok)

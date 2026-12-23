@@ -856,3 +856,14 @@ canvas {
 .place {
   flex-wrap: wrap;
 }
+.attachment-actions {
+  margin: 12px 0;
+  justify-content: flex-end;
+}
+.attachment-actions select {
+  flex-basis: 230px;
+  max-width: 100%;
+}
+.remove-file {
+  color: #c44335;
+}

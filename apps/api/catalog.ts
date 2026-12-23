@@ -170,3 +170,53 @@ export async function saveBatch(
     throw e;
   }
 }
+
+export async function changeAttachment({
+  id,
+  file,
+  version,
+  target,
+  targetVersion,
+}: {
+  id: string;
+  file: string;
+  version: number;
+  target?: string;
+  targetVersion?: number;
+}) {
+  if (target === id || (target && !targetVersion))
+    throw new Invalid("Elegí otro estudio.");
+  await db.$transaction(async (tx) => {
+    // Lock both studies in consistent order, including for opposite moves.
+    const studies = [{ id, version }];
+    if (target && targetVersion)
+      studies.push({ id: target, version: targetVersion });
+    for (const where of studies.sort((a, b) => a.id.localeCompare(b.id))) {
+      const updated = await tx.study.updateMany({
+        where,
+        data: { version: { increment: 1 } },
+      });
+      if (!updated.count)
+        throw new Invalid("El estudio cambió. Recargá el historial.");
+    }
+    const where = { id: file, studyId: id };
+    if (target)
+      await tx.attachment.update({ where, data: { studyId: target } });
+    else await tx.attachment.delete({ where });
+  });
+  // Never unlink before commit. A rollback must leave the original readable.
+  if (!target) {
+    try {
+      await storage.remove(file);
+    } catch (err) {
+      if ((err as NodeJS.ErrnoException).code !== "ENOENT") {
+        console.error("No se pudo limpiar el adjunto sin referencia", file);
+        return {
+          warning:
+            "Se quitó el adjunto del estudio pero no se pudo borrar la copia del disco.",
+        };
+      }
+    }
+  }
+  return { ok: true };
+}
