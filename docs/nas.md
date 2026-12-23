@@ -4,15 +4,11 @@ Destino público previsto `https://kiroku.kenjiushiro.com`. El acceso a los estu
 
 ## Preparar sin publicar
 
-1. Descomprimí el paquete en una carpeta privada del NAS, por ejemplo `/volume2/docker/kiroku`. Usá una cuenta sin privilegios de root con acceso a Docker Compose v2, OpenSSL y permisos de escritura. Excluí `.env.nas`, `.local` y los ZIP de los inventarios compartidos. La instalación arranca vacía. Para que el usuario de Docker pueda leer el código, extraé el paquete con permisos de lectura dentro de una carpeta privada. Desde la carpeta padre, para una instalación nueva, usá lo siguiente.
+1. Desde la carpeta padre, usá una cuenta con Git, Bash, flock, Docker Compose v2 y OpenSSL. Para una instalación nueva ejecutá
 
    ```sh
-   (
-     set -eu
-     mkdir -m 700 kiroku
-     umask 022
-     tar -xzf kiroku-nas.tar.gz -C kiroku --strip-components=1
-   )
+   mkdir -m 700 kiroku
+   git clone --branch main https://github.com/kenjiushiro/kiroku.git kiroku
    cd kiroku
    ```
 
@@ -22,9 +18,7 @@ Destino público previsto `https://kiroku.kenjiushiro.com`. El acceso a los estu
 5. En la raíz, ejecutá los siguientes comandos. Revisá que la app y PostgreSQL estén saludables, que las migraciones terminen con código 0 y que no haya asignaciones de puertos al host. La prueba interna espera un 403 sin token.
 
 ```sh
-sh scripts/nas.sh config -q
-sh scripts/nas.sh build app
-sh scripts/nas.sh up -d --no-build --wait
+./deploy.sh
 sh scripts/nas.sh ps -a
 ```
 
@@ -44,6 +38,16 @@ sh scripts/nas.sh --profile tunnel up -d --no-build cloudflared
 - Completá el login de Google dentro de Kiroku. Sólo en la primera instalación vacía, cuando la pantalla pida aprobación y después de iniciar vos el flujo, ejecutá `sh scripts/nas.sh exec -T app node --import tsx scripts/approve.ts` antes de diez minutos. Volvé a entrar con Google.
 - Probá un estudio sintético con un informe y DICOM, reiniciá la app y comprobá lectura, cierre de sesión y restauración. Revisá el [límite de carga de Cloudflare](https://developers.cloudflare.com/network/maximum-upload-size/) antes de enviar carpetas grandes. La importación DICOM actual envía la carpeta en una sola solicitud.
 - Para cortar el acceso público ejecutá `sh scripts/nas.sh --profile tunnel stop cloudflared` y deshabilitá la ruta en Cloudflare. Esto conserva el catálogo y los originales.
+
+## Actualizar desde main
+
+Después del push, ejecutá desde la Mac
+
+```sh
+ssh kenji-nas 'cd /volume2/docker/kiroku && git pull --ff-only origin main && ./deploy.sh'
+```
+
+El despliegue es manual. El script compila el commit, prueba la imagen con PostgreSQL temporal y datos sintéticos, aplica las migraciones y actualiza la app y el importador si está configurado. Conserva el túnel y los volúmenes. Verifica el acceso interno y, si el túnel está activo, el dominio público. Registra la última revisión verificada en `.local/deployed-revision`. El reinicio puede cerrar sesiones. No hay reversión automática.
 
 ## Operación
 

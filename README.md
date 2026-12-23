@@ -33,6 +33,10 @@ ejemplo,docs/informe.pdf,2025-03-10,Imágenes,Resonancia,Hombro,Izquierdo
 ejemplo,docs/captura.png,,,,,
 ```
 
+### ZIP de un solo estudio DICOM
+
+En **Nuevo estudio** o **Editar**, seleccioná un ZIP y elegí **Resonancia con cortes DICOM** si aparece el selector. Se envía en partes de 8 MiB. Se admiten hasta 512 MiB tanto comprimidos como expandidos, 1500 archivos y 20 MiB por corte. Podés incluir hasta 50 informes PDF, JPG o PNG de 12 MiB cada uno y 48 MiB en conjunto. Quitá ejecutables y visores del archivo. Si se corta la carga, volvé a enviar el ZIP completo.
+
 ### Visor DICOM local con Cornerstone3D
 
 Desde el detalle elegí **Abrir carpeta DICOM** y seleccioná un directorio de un solo estudio. Chrome puede pedir que confirmes la selección de todos los archivos. El selector incluye subcarpetas. La vista previa se procesa en el navegador. Confirmá que las imágenes correspondan al estudio abierto antes de pulsar **Guardar series**. En la demo usá únicamente archivos sintéticos.

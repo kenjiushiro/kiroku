@@ -103,3 +103,6 @@ export function matches(s: Study, f: Filters) {
               : normalize(String(s[k as Field] ?? "")) === normalize(v)),
   );
 }
+
+export const zipChunk = 8 * 1024 * 1024;
+export const zipLimit = 512 * 1024 * 1024;

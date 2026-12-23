@@ -13,7 +13,7 @@ import {
   HttpException,
 } from "@nestjs/common";
 import { NestFactory } from "@nestjs/core";
-import { FilesInterceptor } from "@nestjs/platform-express";
+import { FileInterceptor, FilesInterceptor } from "@nestjs/platform-express";
 import express, { type Request, type Response } from "express";
 import { Prisma } from "@prisma/client";
 import { z } from "zod";
@@ -24,7 +24,8 @@ import { manifest, uploadDicom } from "./dicom.ts";
 import { local, production } from "./profile.ts";
 import { seed } from "./seed.ts";
 import { inventory } from "./archive.ts";
-import { schema, fields } from "../shared.ts";
+import { acceptPart, initUploads } from "./dicom-zip.ts";
+import { schema, fields, zipChunk } from "../shared.ts";
 import { startMcp } from "./mcp.ts";
 const input = z
   .object({
@@ -121,6 +122,35 @@ class Studies {
       })
       .send(data);
   }
+  @Post("dicom-zip/:upload/:offset/:total")
+  @UseInterceptors(
+    FileInterceptor("chunk", {
+      limits: {
+        files: 1,
+        fileSize: zipChunk + 1,
+        fields: 1,
+        fieldSize: 32000,
+        parts: 3,
+      },
+    }),
+  )
+  async uploadZip(
+    @Param("upload") id: string,
+    @Param("offset") offset: string,
+    @Param("total") total: string,
+    @Req() req: Request,
+  ) {
+    const data = input.parse(JSON.parse(req.body.data));
+    if (data.id && !data.version) throw new Invalid("Falta versión.");
+    if (!req.file) throw new Invalid("Falta una parte del ZIP.");
+    return acceptPart(
+      id,
+      Number(offset),
+      Number(total),
+      req.file.buffer,
+      (parts) => saveBatch([{ ...data, ...parts }]),
+    );
+  }
   @Post()
   @UseInterceptors(
     FilesInterceptor("files", 8, {
@@ -159,6 +189,7 @@ const [active] = await db.$queryRaw<
 >`SELECT current_schema() AS name`;
 if (active.name !== local.schema)
   throw Error("Esquema inesperado. Acceso bloqueado.");
+await initUploads();
 if (!local.privateMode) await seed();
 await app.listen(4317, production ? "0.0.0.0" : "127.0.0.1");
 if (!local.privateMode) startMcp();

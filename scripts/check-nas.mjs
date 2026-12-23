@@ -52,6 +52,7 @@ const headers = { Origin: "https://" + host, "X-Kiroku": "1" };
 assert.equal((await get("/auth/demo", "POST", headers)).status, 404);
 for (const path of [
   "/api/studies",
+  "/api/studies/dicom-zip/00000000-0000-4000-8000-000000000000/0/1",
   "/api/studies/1",
   "/api/studies/1/files/2",
   "/api/studies/1/dicom",
@@ -64,5 +65,5 @@ for (const path of [
   }
 }
 console.log(
-  "Google disponible, cookie segura, demo desactivada y 15 solicitudes privadas denegadas.",
+  "Google disponible, cookie segura, demo desactivada y 18 solicitudes privadas denegadas.",
 );

@@ -2,6 +2,16 @@ if (process.env.AUTH_MODE !== "demo")
   throw Error("Ejecutá las pruebas de integración solo sobre la demo.");
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { createRequire } from "node:module";
+const {
+  zipSync,
+}: {
+  zipSync: (
+    files: Record<string, Uint8Array>,
+    opts: { level: number },
+  ) => Uint8Array;
+} = createRequire(import.meta.url)("fflate");
+import { empty, zipChunk, zipLimit } from "../apps/shared.ts";
 import { randomUUID } from "node:crypto";
 import { origin } from "../apps/api/auth.ts";
 import { db, saveBatch } from "../apps/api/catalog.ts";
@@ -10,7 +20,13 @@ import { storage } from "../apps/api/storage.ts";
 const uid = () => "2.25." + BigInt("0x" + randomUUID().replaceAll("-", ""));
 // Minimal Part 10 Explicit VR Little Endian fixture. Pixel order is deliberately
 // opposite to InstanceNumber, so the manifest must use spatial positions.
-function slice(study: string, series: string, sop: string, z: number) {
+function slice(
+  study: string,
+  series: string,
+  sop: string,
+  z: number,
+  side = 2,
+) {
   const tag = (
     group: number,
     element: number,
@@ -23,7 +39,7 @@ function slice(study: string, series: string, sop: string, z: number) {
             input + (input.length % 2 ? (vr === "UI" ? "\0" : " ") : ""),
           )
         : typeof input === "number"
-          ? Buffer.from([input, 0])
+          ? Buffer.from([input & 255, input >> 8])
           : input;
     const h = Buffer.alloc(vr === "OW" ? 12 : 8);
     h.writeUInt16LE(group);
@@ -57,13 +73,13 @@ function slice(study: string, series: string, sop: string, z: number) {
     tag(32, 55, "DS", "1\\0\\0\\0\\1\\0"),
     tag(40, 2, "US", 1),
     tag(40, 4, "CS", "MONOCHROME2"),
-    tag(40, 16, "US", 2),
-    tag(40, 17, "US", 2),
+    tag(40, 16, "US", side),
+    tag(40, 17, "US", side),
     tag(40, 256, "US", 16),
     tag(40, 257, "US", 12),
     tag(40, 258, "US", 11),
     tag(40, 259, "US", 0),
-    tag(0x7fe0, 16, "OW", Buffer.alloc(8, z)),
+    tag(0x7fe0, 16, "OW", Buffer.alloc(side * side * 2, z)),
   ]);
 }
 
@@ -148,4 +164,87 @@ test("DICOM privado, orden espacial, reimportación, integridad y lotes atómico
     headers: { ...headers, cookie },
   });
   assert.equal((await read(url)).status, 401);
+});
+
+test("ZIP DICOM de más de 20 MiB en partes, con sesión y sin guardar lotes truncados", async (t) => {
+  const headers = { Origin: origin, "X-Kiroku": "1" };
+  const login = await fetch(origin + "/auth/demo", { method: "POST", headers });
+  const cookie = login.headers.get("set-cookie")!.split(";")[0];
+  const study = uid(),
+    series = uid(),
+    id = randomUUID();
+  const files = Array.from({ length: 4 }, (_, i) =>
+    slice(study, series, uid(), i + 1, 1700),
+  );
+  const archive = zipSync(
+    Object.fromEntries(
+      files.map((f, i) => ["folder/" + i + ".dci", new Uint8Array(f)]),
+    ),
+    { level: 0 },
+  );
+  assert(archive.length > 20 * 1024 ** 2);
+  const send = (
+    offset: number,
+    total = archive.length,
+    auth = true,
+    data = archive,
+  ) => {
+    const body = new FormData();
+    body.append(
+      "data",
+      JSON.stringify({ meta: { ...empty, type: "Resonancia ZIP de prueba" } }),
+    );
+    body.append(
+      "chunk",
+      new Blob([data.slice(offset, offset + zipChunk)]),
+      "part",
+    );
+    return fetch(
+      origin + "/api/studies/dicom-zip/" + id + "/" + offset + "/" + total,
+      {
+        method: "POST",
+        body,
+        headers: auth ? { ...headers, cookie } : headers,
+      },
+    );
+  };
+  const tiny = new Uint8Array(24);
+  assert.equal((await send(0, 24, false, tiny)).status, 401);
+  assert.equal((await send(0, zipLimit + 1, true, tiny)).status, 400);
+  assert.equal((await send(0, 24, true, tiny)).status, 400);
+  assert.equal((await send(zipChunk)).status, 400);
+  t.after(async () => {
+    const row = await db.study.findUnique({
+      where: { dicomUid: study },
+      include: { series: { include: { instances: true } } },
+    });
+    if (!row) return;
+    await db.dicomInstance.deleteMany({
+      where: { series: { studyId: row.id } },
+    });
+    await db.series.deleteMany({ where: { studyId: row.id } });
+    await db.study.delete({ where: { id: row.id } });
+    for (const series of row.series)
+      for (const file of series.instances) await storage.remove(file.id);
+  });
+  for (let offset = 0; offset < archive.length; offset += zipChunk) {
+    const res = await send(offset);
+    const body = await res.json();
+    assert.equal(res.status, 201, JSON.stringify(body));
+    if (offset + zipChunk < archive.length) {
+      assert.equal(body.received, offset + zipChunk);
+      assert.equal(await db.study.count({ where: { dicomUid: study } }), 0);
+    } else {
+      assert.equal(body[0].seriesCount, 1);
+      const instances = await db.dicomInstance.findMany({
+        where: { series: { studyId: body[0].id } },
+      });
+      assert.equal(instances.length, 4);
+      for (const file of instances)
+        assert.deepEqual(
+          await storage.read(file.id),
+          files[file.instance === null ? 0 : 9 - file.instance],
+        );
+    }
+  }
 });
