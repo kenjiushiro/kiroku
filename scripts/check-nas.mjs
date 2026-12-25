@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import http from "node:http";
 import https from "node:https";
-const host = "kiroku.kenjiushiro.com";
+const host = new URL(process.env.KIROKU_ORIGIN).host;
 const external = process.argv.includes("--public");
 const get = (path, method = "GET", headers = {}) =>
   new Promise((resolve, reject) => {
@@ -59,6 +59,7 @@ assert.equal(
 );
 for (const path of [
   "/api/shares",
+  "/api/agents",
   "/api/studies",
   "/api/studies/dicom-zip/00000000-0000-4000-8000-000000000000/0/1",
   "/api/studies/1",
@@ -73,5 +74,6 @@ for (const path of [
   }
 }
 console.log(
-  "Google disponible, cookie segura, demo desactivada y 21 solicitudes privadas denegadas.",
+  "Google disponible, cookie segura, demo desactivada y 24 solicitudes privadas denegadas.",
 );
+assert.equal((await get("/mcp", "POST")).status, 401);

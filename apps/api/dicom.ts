@@ -1,3 +1,4 @@
+import { accountId } from "./account.ts";
 import { local } from "./profile.ts";
 import { persistDicom } from "./persist-dicom.ts";
 import { mkdir, mkdtemp, rm } from "node:fs/promises";
@@ -13,7 +14,7 @@ export async function manifest(
   client: Prisma.TransactionClient = db,
 ) {
   const study = await client.study.findUniqueOrThrow({
-    where: { id: studyId },
+    where: { accountId: accountId(), id: studyId },
     select: {
       series: {
         orderBy: [{ number: "asc" }, { id: "asc" }],
@@ -49,7 +50,7 @@ export async function uploadDicom(
       "El lote debe tener un tamaño conocido de hasta 512 MiB.",
     );
   await db.study.findUniqueOrThrow({
-    where: { id: studyId },
+    where: { accountId: accountId(), id: studyId },
     select: { id: true },
   });
   await mkdir(local.root + "/incoming", { recursive: true, mode: 0o700 });
@@ -89,7 +90,7 @@ export async function uploadDicom(
           const count = await persistDicom(tx, studyId, files, written);
           if (count)
             await tx.study.update({
-              where: { id: studyId },
+              where: { accountId: accountId(), id: studyId },
               data: { version: { increment: 1 } },
             });
           return count;

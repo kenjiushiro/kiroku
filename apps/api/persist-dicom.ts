@@ -1,3 +1,4 @@
+import { accountId } from "./account.ts";
 import type { Prisma } from "@prisma/client";
 import { randomUUID } from "node:crypto";
 import { readFile } from "node:fs/promises";
@@ -11,7 +12,7 @@ export async function persistDicom(
   written: string[],
 ) {
   const study = await tx.study.findUniqueOrThrow({
-    where: { id: studyId },
+    where: { accountId: accountId(), id: studyId },
     select: {
       dicomUid: true,
       series: {
@@ -69,13 +70,21 @@ export async function persistDicom(
     let seriesId = seriesIds.get(uid);
     if (!seriesId) {
       seriesId = randomUUID();
-      groups.push({ id: seriesId, uid, studyId, number, description });
+      groups.push({
+        accountId: accountId(),
+        id: seriesId,
+        uid,
+        studyId,
+        number,
+        description,
+      });
       seriesIds.set(uid, seriesId);
     }
     const id = randomUUID();
     await storage.save(id, bytes);
     written.push(id);
     records.push({
+      accountId: accountId(),
       id,
       uid: sop,
       seriesId,
@@ -89,7 +98,11 @@ export async function persistDicom(
   if (records.length) {
     // An import may add slices to the same scan but never replace a different scan.
     const updated = await tx.study.updateMany({
-      where: { id: studyId, OR: [{ dicomUid: null }, { dicomUid }] },
+      where: {
+        accountId: accountId(),
+        id: studyId,
+        OR: [{ dicomUid: null }, { dicomUid }],
+      },
       data: { dicomUid },
     });
     if (updated.count !== 1)

@@ -4,12 +4,12 @@ import tarfile
 
 root = Path(__file__).resolve().parents[1]
 patterns = [
-    ".dockerignore", ".gitignore", "Dockerfile", "compose.nas.yaml", "deploy/init.sql", "hermes/*.py",
+    ".dockerignore", ".gitignore", "Dockerfile", "compose.nas.yaml", "deploy/init.sql",
     "package.json", "package-lock.json", "tsconfig.json", "prisma/schema.prisma",
     "prisma/migrations/*/migration.sql", "apps/*.ts", "apps/*/package.json",
     "apps/api/*.ts", "apps/ui/*.tsx", "apps/ui/*.ts", "apps/ui/index.html",
-    "apps/ui/style.css", "scripts/check-nas.mjs", "scripts/approve.ts", "scripts/backup.py", "scripts/nas*.sh",
-    "docs/nas.md", "docs/hermes.md", "docs/backups.md",
+    "apps/ui/style.css", "scripts/check-nas.mjs", "scripts/approve.ts", "scripts/backup.py", "scripts/check-accounts.py", "scripts/nas*.sh",
+    "docs/nas.md", "docs/agents.md", "docs/backups.md",
 ]
 target = root / ".local/kiroku-nas.tar.gz"
 target.parent.mkdir(mode=0o700, exist_ok=True)

@@ -12,10 +12,8 @@ import { hash, storage, inspect } from "../apps/api/storage.ts";
 import { report } from "../apps/api/seed.ts";
 import { matches, empty, type Study } from "../apps/shared.ts";
 import { inventory } from "../apps/api/archive.ts";
-import { execFileSync } from "node:child_process";
-import { mkdtempSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { createRequire } from "node:module";
+const { zipSync } = createRequire(import.meta.url)("fflate");
 const request = (path: string, opts: RequestInit = {}) =>
   fetch(origin + path, opts);
 const headers = { Origin: origin, "X-Kiroku": "1" };
@@ -172,23 +170,18 @@ async function cleanup(id: string) {
   for (const file of study.files) await storage.remove(file.id);
 }
 test("ZIP CSV y JSON, inventario inconsistente, extensiones falsas", async () => {
-  const cwd = mkdtempSync(join(tmpdir(), "kiroku-test-"));
-  writeFileSync(
-    join(cwd, "a.pdf"),
-    await report("Prueba", "2024-01-02", "Test"),
-  );
+  const pdf = await report("Prueba", "2024-01-02", "Test");
   for (const ext of ["csv", "json"]) {
-    const name = "inventory." + ext;
-    writeFileSync(
-      join(cwd, name),
+    const zip = (data: string) =>
+      Buffer.from(
+        zipSync({ ["inventory." + ext]: Buffer.from(data), "a.pdf": pdf }),
+      );
+    const data =
       ext === "csv"
         ? "studyKey,path,type\n1,a.pdf,Prueba"
-        : JSON.stringify([{ studyKey: "1", path: "a.pdf", type: "Prueba" }]),
-    );
-    const zip = () => execFileSync("zip", ["-q", "-", name, "a.pdf"], { cwd });
-    assert.equal((await inventory(zip()))[0].meta.type, "Prueba");
-    writeFileSync(join(cwd, name), "[]");
-    await assert.rejects(inventory(zip()));
+        : JSON.stringify([{ studyKey: "1", path: "a.pdf", type: "Prueba" }]);
+    assert.equal((await inventory(zip(data)))[0].meta.type, "Prueba");
+    await assert.rejects(inventory(zip("[]")));
   }
   await assert.rejects(
     inspect({ name: "fake.pdf", buffer: Buffer.from("fake") }),

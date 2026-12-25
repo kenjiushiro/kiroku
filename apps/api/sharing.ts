@@ -1,3 +1,4 @@
+import { accountId } from "./account.ts";
 import {
   Controller,
   Get,
@@ -44,13 +45,14 @@ const summary = {
 export class Shares {
   @Get() listGrants() {
     return db.shareGrant.findMany({
+      where: { accountId: accountId() },
       select: summary,
       orderBy: { createdAt: "desc" },
     });
   }
   @Delete(":id") async revoke(@Param("id") id: string) {
     await db.shareGrant.updateMany({
-      where: { id, revokedAt: null },
+      where: { accountId: accountId(), id, revokedAt: null },
       data: { revokedAt: new Date() },
     });
     return { ok: true };
@@ -76,6 +78,7 @@ export class Shares {
           if (s.seriesCount) manifests[s.id] = await manifest(s.id, tx);
         const grant = await tx.shareGrant.create({
           data: {
+            accountId: accountId(),
             tokenHash: hash(token),
             studies,
             manifests,
@@ -94,6 +97,7 @@ const sessions = new Map<
   string,
   {
     id: string;
+    accountId: number;
     until: number;
     studies: Study[];
     manifests: Record<string, SavedSeries[]>;
@@ -142,6 +146,7 @@ export class Guest {
     if (sessions.size >= 512) sessions.delete(sessions.keys().next().value!);
     const studies = grant.studies as unknown as Study[];
     sessions.set(hash(key), {
+      accountId: grant.accountId,
       id,
       until,
       studies,
@@ -184,7 +189,11 @@ export class Guest {
       if (
         !file ||
         !(await db.attachment.findFirst({
-          where: { id: file.id, studyId: study.id },
+          where: {
+            accountId: session.accountId,
+            id: file.id,
+            studyId: study.id,
+          },
           select: { id: true },
         }))
       )

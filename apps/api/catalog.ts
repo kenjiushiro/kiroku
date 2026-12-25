@@ -1,3 +1,4 @@
+import { accountId } from "./account.ts";
 import { persistDicom } from "./persist-dicom.ts";
 import { PrismaClient, Prisma } from "@prisma/client";
 import { fields, schema, empty, type Meta, type Study } from "../shared.ts";
@@ -38,16 +39,29 @@ function view(s: Prisma.StudyGetPayload<{ include: typeof include }>): Study {
 export async function list(client: Prisma.TransactionClient = db) {
   return (
     await client.study.findMany({
+      where: { accountId: accountId() },
       include,
       orderBy: [{ date: { sort: "desc", nulls: "last" } }, { id: "desc" }],
     })
   ).map(view);
 }
 export async function get(id: string) {
-  return view(await db.study.findUniqueOrThrow({ where: { id }, include }));
+  return view(
+    await db.study.findUniqueOrThrow({
+      where: { id, accountId: accountId() },
+      include,
+    }),
+  );
 }
-const link = (name: string | null) =>
-  name ? { connectOrCreate: { where: { name }, create: { name } } } : undefined;
+const link = (name: string) => {
+  const create = { accountId: accountId(), name };
+  return {
+    where: { accountId_name: create },
+    create,
+    update: {},
+    select: { id: true },
+  };
+};
 export type Input = {
   meta: Partial<Meta>;
   files: Upload[];
@@ -127,24 +141,32 @@ export async function saveBatch(
           dicom,
         } of prepared) {
           const relations = {
-            physician: link(physician),
-            institution: link(institution),
-            region: link(region),
+            physicianId: physician
+              ? (await tx.physician.upsert(link(physician))).id
+              : null,
+            institutionId: institution
+              ? (await tx.institution.upsert(link(institution))).id
+              : null,
+            regionId: region
+              ? (await tx.anatomicalRegion.upsert(link(region))).id
+              : null,
           };
           const row = old
             ? await tx.study.update({
-                where: { id: old.id, version: old.version },
+                where: {
+                  accountId: accountId(),
+                  id: old.id,
+                  version: old.version,
+                },
                 data: {
                   ...data,
                   version: { increment: 1 },
-                  physician: relations.physician ?? { disconnect: true },
-                  institution: relations.institution ?? { disconnect: true },
-                  region: relations.region ?? { disconnect: true },
+                  ...relations,
                 },
                 include,
               })
             : await tx.study.create({
-                data: { ...data, ...relations },
+                data: { accountId: accountId(), ...data, ...relations },
                 include,
               });
           if (dicom?.length) {
@@ -152,7 +174,7 @@ export async function saveBatch(
             results.push(
               view(
                 await tx.study.findUniqueOrThrow({
-                  where: { id: row.id },
+                  where: { id: row.id, accountId: accountId() },
                   include,
                 }),
               ),
@@ -193,13 +215,13 @@ export async function changeAttachment({
       studies.push({ id: target, version: targetVersion });
     for (const where of studies.sort((a, b) => a.id.localeCompare(b.id))) {
       const updated = await tx.study.updateMany({
-        where,
+        where: { ...where, accountId: accountId() },
         data: { version: { increment: 1 } },
       });
       if (!updated.count)
         throw new Invalid("El estudio cambió. Recargá el historial.");
     }
-    const where = { id: file, studyId: id };
+    const where = { accountId: accountId(), id: file, studyId: id };
     if (target)
       await tx.attachment.update({ where, data: { studyId: target } });
     else await tx.attachment.delete({ where });

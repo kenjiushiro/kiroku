@@ -1,3 +1,4 @@
+import { asAccount, originalAccount } from "./account.ts";
 import { randomBytes, createHash } from "node:crypto";
 import {
   createRemoteJWKSet,
@@ -11,6 +12,7 @@ import {
   origin,
   googleConfig,
   ownerSubject,
+  resolveAccount,
   requestApproval,
 } from "./google.ts";
 import { local, production } from "./profile.ts";
@@ -48,6 +50,7 @@ type Google = {
   email: string;
   subject: () => Promise<string | undefined>;
   pending: (email: string, subject: string) => Promise<void>;
+  resolve?: (email: string, subject: string) => Promise<number>;
   keys: JWTVerifyGetKey;
 };
 export function auth(app: Express) {
@@ -55,6 +58,7 @@ export function auth(app: Express) {
     installAuth(app, {
       ...googleConfig(),
       subject: ownerSubject,
+      resolve: resolveAccount,
       pending: requestApproval,
       keys,
     });
@@ -66,15 +70,15 @@ export function installAuth(app: Express, google: Google | null) {
   const stateCookie = production ? "__Host-login" : "login";
   const statePath = production ? "/" : "/auth";
   const mode = google ? "google" : "demo";
-  const sessions = new Map<string, number>();
+  const sessions = new Map<string, { account: number; expires: number }>();
   const attempts = new Map<string, { nonce: string; expires: number }>();
   const sessionKey = (req: Request) => digest(cookie(req, sessionCookie));
   const invalidate = (req: Request) => sessions.delete(sessionKey(req));
-  function issue(req: Request, res: Response) {
+  function issue(req: Request, res: Response, account = originalAccount) {
     invalidate(req);
     const id = token(),
       maxAge = 3600000;
-    sessions.set(digest(id), Date.now() + maxAge);
+    sessions.set(digest(id), { account, expires: Date.now() + maxAge });
     res.cookie(sessionCookie, id, {
       httpOnly: true,
       secure: production,
@@ -84,7 +88,8 @@ export function installAuth(app: Express, google: Google | null) {
     });
   }
   setInterval(() => {
-    for (const [k, v] of sessions) if (v <= Date.now()) sessions.delete(k);
+    for (const [k, v] of sessions)
+      if (v.expires <= Date.now()) sessions.delete(k);
     for (const [k, v] of attempts)
       if (v.expires <= Date.now()) attempts.delete(k);
   }, 60000).unref();
@@ -113,12 +118,19 @@ export function installAuth(app: Express, google: Google | null) {
       (req.path.startsWith("/api/") &&
         req.get("sec-fetch-site") === "cross-site") ||
       (!["GET", "HEAD"].includes(req.method) &&
+        !(
+          req.path === "/mcp" &&
+          req.method === "POST" &&
+          !req.headers.origin
+        ) &&
         (req.headers.origin !== origin || req.get("X-Kiroku") !== "1"))
     )
       return res.sendStatus(403);
-    const expires = sessions.get(sessionKey(req)) ?? 0;
+    const session = sessions.get(sessionKey(req));
+    const expires = session?.expires ?? 0;
     res.locals.owner = expires > Date.now();
     res.locals.expires = expires;
+    if (session && res.locals.owner) return asAccount(session.account, next);
     next();
   });
   app.get("/auth/session", (_, res) =>
@@ -184,6 +196,17 @@ export function installAuth(app: Express, google: Google | null) {
               !payload.azp)
           )
             throw Error();
+          const email =
+            typeof payload.email === "string"
+              ? payload.email.toLowerCase()
+              : "";
+          if (google.resolve && email !== google.email) {
+            if (!payload.sub || !isOwner(payload, p.nonce, email, payload.sub))
+              throw Error();
+            const account = await google.resolve(email, payload.sub);
+            issue(req, res, account);
+            return res.json({ owner: true });
+          }
           const sub = await google.subject();
           if (
             !payload.sub ||

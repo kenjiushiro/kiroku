@@ -268,7 +268,7 @@ test("ZIP DICOM de más de 20 MiB en partes, con sesión y sin guardar lotes tru
   assert.equal((await send(zipChunk)).status, 400);
   t.after(async () => {
     const row = await db.study.findUnique({
-      where: { dicomUid: study },
+      where: { accountId_dicomUid: { accountId: 1, dicomUid: study } },
       include: { series: { include: { instances: true } } },
     });
     if (!row) return;
@@ -286,7 +286,10 @@ test("ZIP DICOM de más de 20 MiB en partes, con sesión y sin guardar lotes tru
     assert.equal(res.status, 201, JSON.stringify(body));
     if (offset + zipChunk < archive.length) {
       assert.equal(body.received, offset + zipChunk);
-      assert.equal(await db.study.count({ where: { dicomUid: study } }), 0);
+      assert.equal(
+        await db.study.count({ where: { accountId: 1, dicomUid: study } }),
+        0,
+      );
     } else {
       assert.equal(body[0].seriesCount, 1);
       const instances = await db.dicomInstance.findMany({

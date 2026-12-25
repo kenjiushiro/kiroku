@@ -11,6 +11,8 @@ KIROKU_GID=$(id -g)
 POSTGRES_PASSWORD=$(openssl rand -hex 32)
 KIROKU_PASSWORD=$(openssl rand -hex 32)
 GOOGLE_CLIENT_ID=
+KIROKU_ORIGIN=
+KIROKU_AGENT_NETWORK=
 OWNER_EMAIL=
 CONFIG
 echo "Completá .env.nas antes de levantar el servicio."

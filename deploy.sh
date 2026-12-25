@@ -29,23 +29,28 @@ git -c tar.umask=0022 archive "$revision" | docker build --label "org.opencontai
     sleep 1
   done
   docker run --rm --network container:"$name" --tmpfs /app/.local:mode=1777 \
-    -e NODE_ENV=development -e AUTH_MODE=demo -e DATABASE_URL=postgresql://kiroku@127.0.0.1:55439/kiroku \
+    -e TEST_OCR=1 -e NODE_ENV=development -e AUTH_MODE=demo -e DATABASE_URL=postgresql://kiroku@127.0.0.1:55439/kiroku \
     -v "$PWD/tests:/app/tests:ro" "$image" sh -ec '
       ./node_modules/.bin/prisma migrate deploy
       node --import tsx apps/api/main.ts &
       node -e "let tries=45; (async()=>{while(tries--){try{await fetch(\"http://127.0.0.1:4317/auth/session\");return}catch{await new Promise(r=>setTimeout(r,1000))}}process.exit(1)})()"
-      node --import tsx --test tests/dicom.test.ts tests/google.test.ts tests/pdf.test.ts tests/sharing.test.ts'
+      node --import tsx --test tests/local.test.ts tests/accounts.test.ts tests/dicom.test.ts tests/google.test.ts tests/pdf.test.ts tests/sharing.test.ts'
 )
 check_revision
 services=(app)
 if grep -Eq '^KIROKU_IMPORT_HASH=.+$' .env.nas; then
+  grep -Eq '^KIROKU_AGENT_NETWORK=.+$' .env.nas || { echo "Falta KIROKU_AGENT_NETWORK"; exit 1; }
   services+=(kiroku-ingest)
   docker tag "$image" kiroku:ingest
 fi
 docker tag "$image" kiroku:nas
 nas up -d --wait --no-build --no-recreate db
+# Older processes cannot safely serve requests during the account migration.
+if [[ ${KIROKU_PAUSE_FOR_MIGRATION:-0} == 1 ]]; then
+  nas --profile agent stop -t 120 "${services[@]}"
+fi
 nas run --rm --no-deps migrate
-nas --profile hermes up -d --wait --wait-timeout 90 --no-deps --no-build "${services[@]}"
+nas --profile agent up -d --wait --wait-timeout 90 --no-deps --no-build "${services[@]}"
 nas exec -T app node --input-type=module - < scripts/check-nas.mjs
 if nas --profile tunnel ps --services --status running | grep -qx cloudflared; then
   nas exec -T app node --input-type=module - --public < scripts/check-nas.mjs

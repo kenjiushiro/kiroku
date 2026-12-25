@@ -1,3 +1,5 @@
+import { Agents } from "./agents.ts";
+import { accountId } from "./account.ts";
 import { Shares, Guest } from "./sharing.ts";
 import "reflect-metadata";
 import {
@@ -28,7 +30,7 @@ import { seed } from "./seed.ts";
 import { inventory } from "./archive.ts";
 import { acceptPart, initUploads } from "./dicom-zip.ts";
 import { schema, fields, zipChunk } from "../shared.ts";
-import { startMcp } from "./mcp.ts";
+import { startMcp, installMcp } from "./mcp.ts";
 const input = z
   .object({
     meta: schema,
@@ -101,7 +103,7 @@ class Studies {
     @Res() res: Response,
   ) {
     const record = await db.dicomInstance.findFirstOrThrow({
-      where: { id, series: { studyId } },
+      where: { accountId: accountId(), id, series: { studyId } },
       select: { id: true },
     });
     res
@@ -133,7 +135,7 @@ class Studies {
     @Res() res: Response,
   ) {
     const file = await db.attachment.findFirstOrThrow({
-      where: { id, studyId },
+      where: { accountId: accountId(), id, studyId },
     });
     const data = await storage.read(file.id);
     res
@@ -193,7 +195,7 @@ class Studies {
     return saveBatch([{ ...data, files }]);
   }
 }
-@Module({ controllers: [Studies, Shares, Guest] })
+@Module({ controllers: [Studies, Shares, Guest, Agents] })
 class App {}
 const app = await NestFactory.create(App, {
   logger: false,
@@ -202,6 +204,7 @@ const app = await NestFactory.create(App, {
 });
 const server = app.getHttpAdapter().getInstance() as express.Express;
 auth(server);
+installMcp(server);
 server.get("/invitacion", (_, res) =>
   res.sendFile("apps/ui/dist/index.html", {
     root: process.cwd(),
@@ -210,7 +213,7 @@ server.get("/invitacion", (_, res) =>
   }),
 );
 server.use(
-  ["/api/shares", "/guest"],
+  ["/api/agents", "/api/shares", "/guest"],
   express.json({ limit: "1mb", inflate: false }),
 );
 server.use(

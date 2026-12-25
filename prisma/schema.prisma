@@ -8,6 +8,8 @@ datasource db {
 }
 
 model Study {
+  accountId     Int
+  account       Account           @relation(fields: [accountId], references: [id])
   id            String            @id @default(uuid())
   date          DateTime?         @db.Date
   category      String?
@@ -16,85 +18,117 @@ model Study {
   side          String?
   tags          String[]
   sources       Json
-  physician     Physician?        @relation(fields: [physicianId], references: [id])
+  physician     Physician?        @relation(fields: [physicianId, accountId], references: [id, accountId], onDelete: Restrict, onUpdate: Restrict)
   physicianId   String?
-  institution   Institution?      @relation(fields: [institutionId], references: [id])
+  institution   Institution?      @relation(fields: [institutionId, accountId], references: [id, accountId], onDelete: Restrict, onUpdate: Restrict)
   institutionId String?
-  region        AnatomicalRegion? @relation(fields: [regionId], references: [id])
+  region        AnatomicalRegion? @relation(fields: [regionId, accountId], references: [id, accountId], onDelete: Restrict, onUpdate: Restrict)
   regionId      String?
   version       Int               @default(1)
   createdAt     DateTime          @default(now())
   files         Attachment[]
-  dicomUid      String?           @unique
+  dicomUid      String?
   series        Series[]
 
-  @@index([date, id])
+  @@unique([accountId, dicomUid])
+  @@unique([id, accountId])
+  @@index([accountId, date, id])
 }
 
 model Institution {
-  id      String  @id @default(uuid())
-  name    String  @unique
-  studies Study[]
+  accountId Int
+  account   Account @relation(fields: [accountId], references: [id])
+  id        String  @id @default(uuid())
+  name      String
+  studies   Study[]
+
+  @@unique([accountId, name])
+  @@unique([id, accountId])
 }
 
 model Physician {
-  id      String  @id @default(uuid())
-  name    String  @unique
-  studies Study[]
+  accountId Int
+  account   Account @relation(fields: [accountId], references: [id])
+  id        String  @id @default(uuid())
+  name      String
+  studies   Study[]
+
+  @@unique([accountId, name])
+  @@unique([id, accountId])
 }
 
 model AnatomicalRegion {
-  id      String  @id @default(uuid())
-  name    String  @unique
-  studies Study[]
+  accountId Int
+  account   Account @relation(fields: [accountId], references: [id])
+  id        String  @id @default(uuid())
+  name      String
+  studies   Study[]
+
+  @@unique([accountId, name])
+  @@unique([id, accountId])
 }
 
 model Attachment {
-  id      String @id
-  studyId String
-  study   Study  @relation(fields: [studyId], references: [id])
-  name    String
-  mime    String
-  bytes   Int
-  sha256  String @unique
+  pages     DocumentPage[]
+  accountId Int
+  account   Account        @relation(fields: [accountId], references: [id])
+  id        String         @id
+  studyId   String
+  study     Study          @relation(fields: [studyId, accountId], references: [id, accountId], onDelete: Restrict, onUpdate: Restrict)
+  name      String
+  mime      String
+  bytes     Int
+  sha256    String
 
+  @@unique([accountId, sha256])
   @@index([studyId])
 }
 
 model Series {
+  accountId   Int
+  account     Account         @relation(fields: [accountId], references: [id])
   id          String          @id @default(uuid())
-  uid         String          @unique
+  uid         String
   studyId     String
-  study       Study           @relation(fields: [studyId], references: [id])
+  study       Study           @relation(fields: [studyId, accountId], references: [id, accountId], onDelete: Restrict, onUpdate: Restrict)
   number      Int
   description String
   instances   DicomInstance[]
 
+  @@unique([accountId, uid])
+  @@unique([id, accountId])
   @@index([studyId, number])
 }
 
 model DicomInstance {
-  id       String  @id
-  uid      String  @unique
-  seriesId String
-  series   Series  @relation(fields: [seriesId], references: [id])
-  instance Int
-  position Float[]
-  normal   Float[]
-  bytes    Int
-  sha256   String  @unique
+  accountId Int
+  account   Account @relation(fields: [accountId], references: [id])
+  id        String  @id
+  uid       String
+  seriesId  String
+  series    Series  @relation(fields: [seriesId, accountId], references: [id, accountId], onDelete: Restrict, onUpdate: Restrict)
+  instance  Int
+  position  Float[]
+  normal    Float[]
+  bytes     Int
+  sha256    String
 
+  @@unique([accountId, uid])
+  @@unique([accountId, sha256])
   @@index([seriesId])
 }
 
 model Owner {
+  account    Account  @relation(fields: [id], references: [id])
   id         Int      @id @default(1)
-  subject    String
-  email      String
+  subject    String   @unique
+  email      String   @unique
   approvedAt DateTime @default(now())
 }
 
 model ShareGrant {
+  accountId    Int
+  account      Account   @relation(fields: [accountId], references: [id])
   id           String    @id @default(uuid())
   tokenHash    String    @unique
   createdAt    DateTime  @default(now())
@@ -103,4 +137,44 @@ model ShareGrant {
   lastAccessAt DateTime?
   studies      Json
   manifests    Json
+}
+
+model Account {
+  agents               AgentGrant[]
+  id                   Int                @id @default(autoincrement())
+  owner                Owner?
+  institutionRows      Institution[]
+  physicianRows        Physician[]
+  anatomicalRegionRows AnatomicalRegion[]
+  studyRows            Study[]
+  attachmentRows       Attachment[]
+  seriesRows           Series[]
+  dicomInstanceRows    DicomInstance[]
+  shareGrantRows       ShareGrant[]
+}
+
+model AgentGrant {
+  id         String    @id @default(uuid())
+  accountId  Int
+  account    Account   @relation(fields: [accountId], references: [id])
+  name       String
+  tokenHash  String    @unique
+  scopes     String[]
+  expiresAt  DateTime
+  lastUsedAt DateTime?
+  revokedAt  DateTime?
+  requests   Int       @default(0)
+
+  @@index([accountId])
+}
+
+model DocumentPage {
+  fileId     String
+  attachment Attachment @relation(fields: [fileId], references: [id], onDelete: Cascade)
+  page       Int
+  total      Int
+  content    String
+  ocr        Boolean
+
+  @@id([fileId, page])
 }

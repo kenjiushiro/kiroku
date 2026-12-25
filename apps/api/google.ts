@@ -3,7 +3,15 @@ import { z } from "zod";
 import { db } from "./catalog.ts";
 import { local, production } from "./profile.ts";
 export const origin = production
-  ? "https://kiroku.kenjiushiro.com"
+  ? z
+      .string()
+      .url()
+      .refine(
+        (value) =>
+          value.startsWith("https://") && new URL(value).origin === value,
+        "Se requiere un origen HTTPS sin ruta",
+      )
+      .parse(process.env.KIROKU_ORIGIN)
   : "http://127.0.0.1:4317";
 
 export const pendingPath = local.root + "/google-pending.json";
@@ -46,4 +54,23 @@ export async function requestApproval(email: string, subject: string) {
     ),
     { mode: 0o600 },
   );
+}
+
+// The bootstrap address always goes through the original approval flow.
+export async function resolveAccount(email: string, subject: string) {
+  const identity = {
+    email: z.string().email().parse(email),
+    subject: z.string().min(1).max(255).parse(subject),
+  };
+  if (email === googleConfig().email || !(await ownerSubject())) throw Error();
+  const existing = await db.owner.findUnique({ where: { subject } });
+  if (existing) {
+    if (existing.id === 1 || existing.email !== email) throw Error();
+    return existing.id;
+  }
+  if (process.env.KIROKU_REGISTRATION !== "open") throw Error();
+  const account = await db.account.create({
+    data: { owner: { create: identity } },
+  });
+  return account.id;
 }

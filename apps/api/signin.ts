@@ -32,7 +32,7 @@ b,a{color:#087769}b{font-size:24px;letter-spacing:-1px}h1{font-size:24px;letter-
 @media(prefers-color-scheme:dark){body{background:#10171e;color:white}main{background:#1b252f;border-color:#31404e}p{color:#c3ced8}a,b{color:#67dfc9}}
 </style></head>
 <body><main><b>Kiroku</b><h1>Acceso privado</h1>
-<p>Elegí la cuenta de Google autorizada para este dispositivo.</p>
+<p>Elegí tu cuenta de Google para acceder a tu historial.</p>
 <div id="button"></div><p id="status" role="status">Cargando Google…</p>
 <a href="/">Volver a Kiroku</a></main>
 <script nonce="${scriptNonce}">

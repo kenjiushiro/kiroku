@@ -1,11 +1,13 @@
 # Diseño técnico propuesto
 
+Para el modelo de cuentas actual y el acceso MCP consultá [operación](nas.md) y [agentes](agents.md). Los escenarios de propietario único de esta propuesta corresponden al registro cerrado.
+
 ## Límites de confianza
 
 ```text
-Dueño    → kiroku.kenjiushiro.com   → Tunnel → Google en Kiroku → web privada → API dueño
-Invitado → visita.kenjiushiro.com   → Tunnel          → web visita  → API invitado
-Hermes   → red interna o Tailscale → MCP autenticado
+Dueño    → kiroku.example.org   → Tunnel → Google en Kiroku → web privada → API dueño
+Invitado → visita.example.org   → Tunnel          → web visita  → API invitado
+Agentes   → red interna o Tailscale → MCP autenticado
                                                         ↓
                                   casos de uso + política de acceso
                                           ↙                ↘
@@ -18,7 +20,7 @@ Un backend NestJS con entradas HTTP separadas por puerto y rutas permitidas expl
 - **Validación del dueño.** El backend verifica firma, emisor, audiencia, vigencia y nonce del token de Google. Requiere correo verificado y el identificador estable del dueño aprobado en el servidor. La primera vinculación necesita aprobación explícita en el NAS. La API exige una sesión vigente.
 - **Navegador.** Mismo origen por sitio, sin CORS abierto. Comprobar origen y token CSRF para mutaciones. Cookies de sesión propias host-only con Secure, HttpOnly y SameSite estricto. CSP restrictiva, sin HTML de documentos, sin scripts de PDF, sin contenido incrustado externo. Usar PDF.js local y formatos de imagen rasterizados. Aplicar `Cache-Control: private, no-store`, `nosniff` y `Referrer-Policy: no-referrer`. Desactivar caché del proxy para ambos sitios.
 - **Archivos.** La operación de lectura recibe actor, estudio, adjunto y variante. Autoriza antes de resolver la clave y antes de responder a GET, HEAD, Range o solicitudes condicionales. Comprobar asociación real, permiso vigente y variante permitida. Denegar por defecto. Ninguna ruta estática al volumen. Responder igual para objetos ausentes y fuera del permiso.
-- **Registros.** Sólo ruta parametrizada, resultado, duración e identificador aleatorio de solicitud. Sin cuerpos, parámetros, nombres de archivo, credenciales, cabeceras sensibles ni SQL con valores. Revisar también proxies, errores, trazas y logs de Hermes. La auditoría de accesos queda en la base privada.
+- **Registros.** Sólo ruta parametrizada, resultado, duración e identificador aleatorio de solicitud. Sin cuerpos, parámetros, nombres de archivo, credenciales, cabeceras sensibles ni SQL con valores. Revisar también proxies, errores, trazas y logs de Agentes. La auditoría de accesos queda en la base privada.
 
 ## Modelo relacional
 
@@ -56,7 +58,7 @@ demo1,docs/captura.png,,Imágenes,Resonancia,Hombro,Izquierdo
 5. Extraer texto local primero y aplicar OCR si hace falta. Cada campo puede quedar desconocido, propuesto o verificado por el dueño. Inventario y agente proponen, nunca verifican. No usar fecha del archivo, fecha de carga ni contexto para rellenar ausencias. Una nueva extracción no pisa correcciones. Si falla, conservar el original válido y ofrecer catalogación manual.
 6. Mover el archivo en el mismo volumen a su clave definitiva antes de confirmar en PostgreSQL. Ante fallo limpiar huérfanos tras un margen de seguridad, sin tocar claves referenciadas. Publicar sólo registros completos. Reintentos con clave de idempotencia. Generar miniaturas locales bajo la misma política.
 
-## Hermes
+## Agentes
 
 MCP Streamable HTTP privado con SDK TypeScript, lista de hosts y orígenes permitidos, autenticación por credencial de servicio en cada solicitud y límites por credencial. No confiar en un id de sesión como autorización. [Transporte MCP](https://modelcontextprotocol.io/specification/2025-06-18/basic/transports).
 
@@ -95,7 +97,7 @@ Sin descarga, entregar sólo páginas o imágenes renderizadas, sin endpoint del
 
 ## NAS y recuperación
 
-Compose con redes privadas, sin `ports` de host. Volúmenes separados para PostgreSQL y originales. Contenedores sin privilegios. Variables para orígenes, identidad, audiencia, conexión, límites y directorios. Secretos montados fuera de Git. Health checks internos de proceso y disponibilidad de base, migraciones y volumen. Fallar cerrado si faltan controles. Integrar en nas-infra sólo después de revisar qué copia su inventario.
+Compose con redes privadas, sin `ports` de host. Volúmenes separados para PostgreSQL y originales. Contenedores sin privilegios. Variables para orígenes, identidad, audiencia, conexión, límites y directorios. Secretos montados fuera de Git. Health checks internos de proceso y disponibilidad de base, migraciones y volumen. Fallar cerrado si faltan controles.
 
 El [procedimiento local de copia y recuperación](backups.md) usa una instantánea compartida de PostgreSQL y originales inmutables verificados antes de publicar el ZIP sin cifrar. El ensayo recupera ambos perfiles con ejemplos en bases desechables sin red.
 

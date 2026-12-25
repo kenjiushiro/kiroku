@@ -106,3 +106,12 @@ export function matches(s: Study, f: Filters) {
 
 export const zipChunk = 8 * 1024 * 1024;
 export const zipLimit = 512 * 1024 * 1024;
+
+export const agentScopes = [
+  "studies:read",
+  "documents:read",
+  "results:read",
+  "studies:write",
+  "documents:write",
+] as const;
+export type AgentScope = (typeof agentScopes)[number];

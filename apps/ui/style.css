@@ -1410,3 +1410,12 @@ canvas {
   background: var(--tint);
   color: var(--a);
 }
+
+.agents, .agents form, .agents section, .agents fieldset {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+.agents code { overflow-wrap: anywhere; user-select: all }
+.agents fieldset label { display:flex; gap:10px; align-items:center }
+.agents input[type=checkbox] { width: 18px; height: 18px }

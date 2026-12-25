@@ -41,6 +41,8 @@ services:
     environment:
       <<: *environment
       GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:?}
+      KIROKU_ORIGIN: ${KIROKU_ORIGIN:?}
+      KIROKU_REGISTRATION: ${KIROKU_REGISTRATION:-closed}
       OWNER_EMAIL: ${OWNER_EMAIL:?}
     volumes:
       - ./.local/nas/private:/app/.local/private
@@ -55,7 +57,7 @@ services:
   kiroku-ingest:
     <<: *runtime
     image: kiroku:ingest
-    profiles: [hermes]
+    profiles: [agent]
     restart: unless-stopped
     command: ["node", "--import", "tsx", "apps/api/ingest.ts"]
     environment:
@@ -89,4 +91,4 @@ volumes:
 networks:
   data: {internal: true}
   web: {}
-  agent: {external: true, name: hermes_default}
+  agent: {external: true, name: "${KIROKU_AGENT_NETWORK:-kiroku-agent}"}

@@ -1,3 +1,4 @@
+import { asAccount, originalAccount } from "./account.ts";
 // Separate process. Only attached to the private agent and database networks.
 import express from "express";
 import multer from "multer";
@@ -92,24 +93,22 @@ app.post("/import", async (req, res) => {
         buffer: await readFile(f.path),
       });
     }
-    const [study] = await saveBatch([{ meta, files, dicom }], "agent");
-    res
-      .status(201)
-      .json({
-        id: study.id,
-        attachments: study.files.length,
-        series: study.seriesCount,
-        received: incoming.length,
-      });
+    const [study] = await asAccount(originalAccount, () =>
+      saveBatch([{ meta, files, dicom }], "agent"),
+    );
+    res.status(201).json({
+      id: study.id,
+      attachments: study.files.length,
+      series: study.seriesCount,
+      received: incoming.length,
+    });
   } catch (e) {
-    res
-      .status(400)
-      .json({
-        error:
-          e instanceof Invalid
-            ? e.message
-            : "No se pudo importar el estudio. Revisá los archivos y metadatos.",
-      });
+    res.status(400).json({
+      error:
+        e instanceof Invalid
+          ? e.message
+          : "No se pudo importar el estudio. Revisá los archivos y metadatos.",
+    });
   } finally {
     if (dest) await rm(dest, { recursive: true, force: true }).catch(() => {});
     busy = false;

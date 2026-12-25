@@ -1,0 +1,8 @@
+CREATE TABLE "DocumentPage" (
+ "fileId" TEXT NOT NULL REFERENCES "Attachment"("id") ON DELETE CASCADE ON UPDATE CASCADE,
+ "page" INTEGER NOT NULL,
+ "total" INTEGER NOT NULL,
+ "content" TEXT NOT NULL,
+ "ocr" BOOLEAN NOT NULL,
+ PRIMARY KEY ("fileId","page")
+);

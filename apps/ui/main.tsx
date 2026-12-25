@@ -1,3 +1,4 @@
+import { Agents } from "./Agents";
 import React, { useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import {
@@ -285,11 +286,12 @@ function App() {
           <span className="grow" />
           <span className="demo">
             <i />
-            {session?.mode === "google" ? "Privado local" : "Demo local"}
+            {session?.mode === "google" ? "Privado" : "Demo local"}
           </span>
           <button aria-label="Cambiar tema" onClick={() => theme(!dark)}>
             {dark ? <Sun /> : <Moon />}
           </button>
+          {session?.owner && session.mode === "google" && <Agents />}
           {session?.owner && (
             <button
               aria-label="Cerrar sesión"

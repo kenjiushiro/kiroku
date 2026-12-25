@@ -40,10 +40,10 @@ def run(command, **kwargs):
     return sp.run(command, check=True, stderr=sp.DEVNULL, **kwargs)
 
 
-def inventory_sql(schema):
+def inventory_sql(schema, accounts=True):
     # One digest per table, including relational keys and metadata, in stable order.
     tables = []
-    for name in TABLES:
+    for name in TABLES + (("Account",) if accounts else ()):
         tables.append(f"""
           SELECT '{name}' AS name, json_build_array(count(*),
             encode(sha256(convert_to(coalesce(string_agg(
@@ -109,7 +109,7 @@ def file_name(key):
 def dump(z, schema, token):
     command = DB + ["pg_dump", "-U", "kiroku", "-d", "kiroku", "-Fc",
                     "--no-owner", "--no-acl", "--no-blobs", "--strict-names",
-                    "--exclude-table-data", f'{schema}."ShareGrant"', "--schema", schema, "--snapshot", token]
+                    "--exclude-table-data", f'{schema}."ShareGrant"', "--exclude-table-data", f'{schema}."AgentGrant"', "--exclude-table-data", f'{schema}."DocumentPage"', "--schema", schema, "--snapshot", token]
     with sp.Popen(command, stdout=sp.PIPE, stderr=sp.DEVNULL) as p:
         try:
             with z.open("database.dump", "w", force_zip64=True) as dst:
@@ -186,7 +186,7 @@ def restore_database(folder, profile, expected):
         with (folder / "database.dump").open("rb") as src:
             run(cmd + ["pg_restore", "-U", "kiroku", "-d", "kiroku", "--exit-on-error",
                        "--single-transaction", "--no-owner", "--no-acl"], stdin=src, stdout=sp.DEVNULL)
-        sql = "SET TIME ZONE 'UTC';" + inventory_sql(schema)
+        sql = "SET TIME ZONE 'UTC';" + inventory_sql(schema, "Account" in expected["tables"])
         actual = json.loads(run(cmd + PSQL, input=sql.encode(), stdout=sp.PIPE).stdout)
         require(actual == expected, "Los metadatos restaurados difieren de la copia.")
         count = run(cmd + PSQL + ["-c", f"""SELECT count(*) FROM pg_tables WHERE

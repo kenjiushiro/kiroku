@@ -1,4 +1,6 @@
+import { accountId } from "./account.ts";
 import { appendFile, mkdir, readdir, rm, writeFile } from "node:fs/promises";
+import { createHash } from "node:crypto";
 import { crc32 } from "node:zlib";
 import { join } from "node:path";
 import yauzl, { type Entry } from "yauzl";
@@ -117,7 +119,8 @@ const remove = (id: string) =>
 export async function initUploads() {
   await mkdir(root, { recursive: true, mode: 0o700 });
   for (const id of await readdir(root))
-    if (z.string().uuid().safeParse(id).success) await remove(id);
+    if (/^[0-9a-f]{64}$/.test(id) || z.string().uuid().safeParse(id).success)
+      await remove(id);
   setInterval(() => {
     for (const [id, item] of pending)
       if (!item.busy && item.expires < Date.now()) {
@@ -134,6 +137,9 @@ export async function acceptPart<T>(
   finish: (data: Awaited<ReturnType<typeof unpackStudy>>) => Promise<T>,
 ) {
   z.string().uuid().parse(id);
+  id = createHash("sha256")
+    .update(accountId() + "/" + id)
+    .digest("hex");
   if (
     !Number.isSafeInteger(total) ||
     total < 1 ||

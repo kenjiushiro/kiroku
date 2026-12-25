@@ -16,7 +16,7 @@ npm run dev
 
 ### Despliegue y copias ZIP
 
-Para KenjiNAS usá la [guía de producción con Cloudflare Tunnel y Google](docs/nas.md). El túnel se activa por separado. Las copias ZIP se guardan sin cifrar.
+Para un NAS usá la [guía de producción con Cloudflare Tunnel y Google](docs/nas.md). El túnel se activa por separado. Las copias ZIP se guardan sin cifrar.
 
 Seguí la [guía de copia y recuperación](docs/backups.md) para probar con `npm run backup:drill` y recuperar una instalación. `npm run backup` usa el perfil privado incluso si la interfaz está en modo demo. Para copiar sólo ejemplos usá `npm run backup -- --profile demo`. Las copias son manuales.
 
@@ -77,13 +77,13 @@ Cada apertura inicia una sesión de hasta 30 minutos. Si se cierra, volvé a abr
 4. Abrí [Kiroku](http://127.0.0.1:4317), elegí Continuar con Google e identificá tu cuenta. La primera vez no se emite una sesión. Si el correo verificado coincide, tenés diez minutos para aprobar desde una segunda terminal del repositorio con `npm run google:approve`. Hacelo sólo después de iniciar el flujo vos mismo. Luego ingresá otra vez. El identificador estable de Google queda fijado en PostgreSQL. Las siguientes sesiones requieren el mismo identificador y correo. Cambiar OWNER_EMAIL no transfiere el acceso.
 5. Antes de usar datos reales verificá en privado el ingreso correcto y el rechazo de otra cuenta, la denegación de /auth/demo y de archivos directos tras cerrar sesión. Activá el segundo factor en Google. Kiroku no puede garantizar que Google pida un segundo factor en cada ingreso.
 
-El modo privado usa el esquema kiroku_private, la carpeta .local/private/files y deshabilita MCP y la siembra de ejemplos. La demo usa public y .local/files. Ambos esquemas comparten el mismo rol PostgreSQL y la misma cuenta del sistema operativo. No aíslan frente a un administrador del dispositivo o de la base de datos. El servidor escucha en loopback HTTP. No lo publiques mediante proxy ni túnel. Los originales permanecen sin cifrado propio de la app. El cifrado del dispositivo, una copia protegida y una restauración verificada siguen siendo importantes.
+El modo privado usa el esquema kiroku_private y la carpeta .local/private/files. Deshabilita el MCP de demo y la siembra de ejemplos. La demo usa public y .local/files. Ambos esquemas comparten el mismo rol PostgreSQL y la misma cuenta del sistema operativo. No aíslan frente a un administrador del dispositivo o de la base de datos. El servidor escucha en loopback HTTP. No lo publiques mediante proxy ni túnel. Los originales permanecen sin cifrado propio de la app. El cifrado del dispositivo, una copia protegida y una restauración verificada siguen siendo importantes.
 
 La página de acceso carga [Google Identity Services](https://developers.google.com/identity/gsi/web/guides/verify-google-id-token). El botón entrega un ID token al navegador y la página lo envía por POST al backend local. Se comprueban origen, cabecera personalizada, cookie de intento, nonce de un uso, firma, emisor, audiencia, vigencia, correo verificado y dueño autorizado. El historial no carga scripts de Google. La sesión local dura una hora, se invalida al reiniciar y se descarta al salir. La app no conserva tokens de Google. Las pruebas de `npm run test:google` emplean claves sintéticas y no contactan Google. Ejecutá `npm test` sólo con la demo activa.
 
-### Hermes
+### Agentes
 
-En el NAS, el perfil principal de Hermes puede [importar un estudio con múltiples archivos](docs/hermes.md) usando un servicio de escritura independiente. El servidor MCP de desarrollo está desactivado en modo Google y viene apagado en la demo. Para ensayar en esta Mac, generá un secreto aleatorio de 32 bytes por credencial, conservá su representación hexadecimal en el cliente y configurá en .env sólo el SHA-256 hexadecimal de esa representación en `MCP_READ_HASH` o `MCP_WRITE_HASH`. Reiniciá Node. Usá Streamable HTTP en `http://127.0.0.1:4318/mcp` con `Authorization: Bearer <secreto>`. Si ambos hashes son iguales, esa credencial recibe ambos permisos. Para revocar, quitá el hash y reiniciá.
+Cada cuenta puede [conectar agentes MCP](docs/agents.md) con permisos independientes de lectura y escritura. El registro de nuevas cuentas está cerrado por defecto. El importador privado anterior sigue disponible para la cuenta original. El servidor MCP de desarrollo está desactivado en modo Google y viene apagado en la demo. Para ensayar en esta Mac, generá un secreto aleatorio de 32 bytes por credencial, conservá su representación hexadecimal en el cliente y configurá en .env sólo el SHA-256 hexadecimal de esa representación en `MCP_READ_HASH` o `MCP_WRITE_HASH`. Reiniciá Node. Usá Streamable HTTP en `http://127.0.0.1:4318/mcp` con `Authorization: Bearer <secreto>`. Si ambos hashes son iguales, esa credencial recibe ambos permisos. Para revocar, quitá el hash y reiniciá.
 
 - Lectura expone search_studies (filters con q, from, to y campos de catálogo, offset y limit), get_study y get_study_url por id.
 - Escritura expone create_study con meta, update_study con id, version y meta parcial, y upload_attachment con id, version, name y base64. Usá la versión devuelta para la operación siguiente. No permite modificar campos verificados.
@@ -97,16 +97,14 @@ El [wireframe inicial](docs/wireframe.html) conserva la propuesta de invitados. 
 
 ## Decisiones propuestas
 
-Inspección local de los manifiestos y Compose de Gastón, Powerup y Kaizen, y del manifiesto de Comprobantes.
-
 | Tema | Elección y motivo |
 |---|---|
-| Organización | Como Gastón y Powerup, npm workspaces con TypeScript en `apps/ui` y `apps/api`. Compartir esquemas Zod cuando haya dos consumidores. |
+| Organización | npm workspaces con TypeScript en `apps/ui` y `apps/api`. Compartir esquemas Zod cuando haya dos consumidores. |
 | Interfaz | React, Vite, React Router, TanStack Query en memoria, Tailwind y Vitest. Sin persistir informes en el navegador. |
 | Backend | NestJS modular. REST y MCP llaman a los mismos casos de uso y políticas. Una imagen de aplicación, sin servicios por entidad. |
-| Datos | Prisma como Powerup y Kaizen. Gastón usa Drizzle. Migraciones SQL versionadas, aplicadas una sola vez antes del arranque. PostgreSQL dedicado para aislar roles, red y restauración del resto del NAS. |
+| Datos | Prisma. Migraciones SQL versionadas, aplicadas una sola vez antes del arranque. PostgreSQL dedicado para aislar roles, red y restauración del resto del NAS. |
 | Archivos | Volumen privado. Un adaptador local con operaciones de escritura por flujo, lectura por rango, consulta de tamaño y limpieza de huérfanos. El dominio sólo conoce claves opacas. |
-| Procesamiento | Como punto de partida, PDF.js y Tesseract con idioma español local, ya presentes en Comprobantes. Sin CDN, telemetría, modelos remotos ni base vectorial. |
+| Procesamiento | Como punto de partida, PDF.js y Tesseract con idioma español local. Sin CDN, telemetría, modelos remotos ni base vectorial. |
 | Login del dueño | Google directo en local y en el NAS con acceso limitado a la cuenta del dueño. El backend valida la identidad en cada solicitud. |
 | Acceso | Mantener Compose y Tailscale del entorno. Omitir los puertos LAN que publican otras apps. Separar dueño, invitado y agente desde el primer día. |
 
@@ -123,7 +121,7 @@ Inspección local de los manifiestos y Compose de Gastón, Powerup y Kaizen, y d
 |---|---|
 | 1 · Corte vertical local | Compose aislado, migración inicial, identidad de prueba firmada y controles de dueño. Subir un PDF, reiniciar, encontrarlo y leerlo en móvil. Probar que tanto un cliente anónimo como otra cuenta de Google queden fuera. Validar el flujo real de Google con datos sintéticos antes del uso personal. |
 | 2 · Catálogo | Lotes, imágenes, edición, procedencia por campo, tags, tabla, filtros, anteriores, ZIP e inventarios. Verificar integridad de originales, reintentos y límites. Incorporar extracción local tras la carga manual. |
-| 3 · Hermes | Probar las seis herramientas desde red privada, con tokens de lectura y escritura separados. Una carga repetida no duplica archivos y el enlace exige identidad del dueño. |
+| 3 · Agentes | Probar las seis herramientas desde red privada, con tokens de lectura y escritura separados. Una carga repetida no duplica archivos y el enlace exige identidad del dueño. |
 | 4 · Invitados | Probar selección congelada, código opcional, vencimiento, revocación y auditoría, incluyendo rangos y miniaturas. Revisar con el dueño la matriz de acceso y los resultados. |
 | 5 · DICOM | Prototipo local con dos series sintéticas. Evaluar Cornerstone3D en móvil antes de decidir sobre PACS. Mantener independiente el visor de capturas. |
 | 6 · NAS | Preparar Compose de producción, ejemplo de variables, instrucciones de instalación, actualización y recuperación. Ensayar restauración aislada. La publicación y los datos reales requieren revisión previa y autorización expresa. |
@@ -135,6 +133,6 @@ Ver [diseño técnico y pruebas propuestas](docs/arquitectura.md).
 No bloquean el desarrollo local.
 
 - **Tránsito de datos.** El proxy HTTPS de Cloudflare termina TLS en su red y establece otra conexión hacia el origen. El túnel evita abrir puertos, pero Cloudflare puede procesar el contenido. Antes de usar documentos reales, decidir si se acepta ese tránsito para dueño e invitados. Mientras tanto, sólo local. Si se exige que el contenido quede entre dispositivo y NAS, priorizar acceso privado directo por Tailscale y revisar el canal de invitados. [Modelo TLS de Cloudflare](https://developers.cloudflare.com/ssl/concepts/).
-- **Hermes.** El modelo es externo. Revisar periódicamente quién puede acceder al bot y qué se conserva en el historial y los registros.
+- **Agentes.** El modelo es externo. Revisar periódicamente quién puede acceder al bot y qué se conserva en el historial y los registros.
 - **Invitados.** Propongo un subdominio separado, 24 horas por defecto, descarga desactivada y código opcional enviado por otro canal. Confirmar si el código debe ser obligatorio.
 - **Operación.** Definir destino externo protegido de las copias y capacidad disponible para OCR y DICOM antes de fijar límites definitivos.

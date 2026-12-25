@@ -22,7 +22,7 @@ npm run backup
 npm run backup:verify -- .local/backups/NOMBRE.zip
 ```
 
-El perfil predeterminado siempre es `private`. Incluye el esquema `kiroku_private`, el dueño autorizado, las migraciones y los originales referenciados en `.local/private/files`. Excluye la demo, sesiones en memoria, claves, configuración de Google y `.env`. Conservá por separado la configuración necesaria para volver a iniciar sesión y la versión del código.
+El perfil predeterminado siempre es `private`. Incluye el esquema `kiroku_private`, el dueño autorizado, las migraciones y los originales referenciados en `.local/private/files`. Excluye las credenciales MCP, las invitaciones, el texto regenerable de documentos, la demo, sesiones en memoria, claves, configuración de Google y `.env`. Conservá por separado la configuración necesaria para volver a iniciar sesión y la versión del código.
 
 El inventario y [pg_dump](https://www.postgresql.org/docs/17/app-pgdump.html) comparten una instantánea de lectura. Cada original se coteja con su tamaño y SHA-256 registrado. Evitá migraciones y cambios manuales de archivos durante la copia. El ZIP final aparece sólo al completar la escritura.
 
@@ -32,7 +32,7 @@ Las copias son manuales y locales por defecto. Conservá además una copia del Z
 
 Usá sólo copias propias de procedencia confiable. Un [volcado de PostgreSQL](https://www.postgresql.org/docs/17/app-pgrestore.html) puede ejecutar SQL durante la restauración.
 
-`backup:verify` extrae en temporales privados, valida el manifiesto y los archivos, restaura en PostgreSQL 17 sin red ni puertos publicados y compara los conteos y hashes de todas las filas de las nueve tablas del MVP. Luego elimina el entorno temporal. La base temporal dispone de 1 GiB para datos y 1500 MiB de memoria. Los originales quedan fuera de PostgreSQL. Reservá espacio local para dos veces el tamaño del archivo más margen y usá un volumen cifrado. Una interrupción abrupta puede dejar temporales sin cifrar.
+`backup:verify` extrae en temporales privados, valida el manifiesto y los archivos, restaura en PostgreSQL 17 sin red ni puertos publicados y compara los conteos y hashes de todas las filas de las tablas del catálogo, incluidas las cuentas en la versión multiusuario. Luego elimina el entorno temporal. La base temporal dispone de 1 GiB para datos y 1500 MiB de memoria. Los originales quedan fuera de PostgreSQL. Reservá espacio local para dos veces el tamaño del archivo más margen y usá un volumen cifrado. Una interrupción abrupta puede dejar temporales sin cifrar.
 
 ```sh
 npm run restore -- /ruta/NOMBRE.zip --out .local/recuperado
