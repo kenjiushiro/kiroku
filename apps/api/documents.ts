@@ -31,6 +31,11 @@ function convert(
   });
 }
 type Source = { id: string; mime: string };
+class PageFailure extends Invalid {
+  constructor(readonly total: number) {
+    super("No se pudo procesar esta página.");
+  }
+}
 let active = 0;
 async function extract(file: Source, page: number) {
   const input = await storage.read(file.id);
@@ -46,62 +51,69 @@ async function extract(file: Source, page: number) {
       throw new Invalid("PDF ilegible.");
   }
   if (page > total) throw new Invalid("Página inexistente.");
-  if (pdf) {
-    content = (
-      await convert("pdftotext", [...range, "-layout", "-", "-"], input)
-    )
-      .toString()
-      .trim();
-  }
-  // Also OCR scanned pages with a selectable header.
-  const images =
-    pdf && content.length >= 80
-      ? (await convert("pdfimages", [...range, "-list", "-"], input)).toString()
-      : "";
-  const scanned = images.split("\n").some((line) => {
-    const parts = line.trim().split(/\s+/);
-    return (
-      parts[2] === "image" && Number(parts[3]) * Number(parts[4]) >= 500000
-    );
-  });
-  if (!pdf || content.length < 80 || scanned) {
-    const png = pdf
-      ? await convert(
-          "pdftoppm",
-          [...range, "-singlefile", "-scale-to", "2400", "-png", "-"],
-          input,
-          24000000,
-        )
-      : await sharp(input, { limitInputPixels: 24000000 })
-          .rotate()
-          .resize({
-            width: 3000,
-            height: 3000,
-            fit: "inside",
-            withoutEnlargement: true,
-          })
-          .png()
-          .toBuffer();
-    const recognized = (
-      await convert("tesseract", ["stdin", "stdout", "-l", "spa"], png)
-    )
-      .toString()
-      .trim();
-    if (
-      recognized &&
-      (!content || scanned || recognized.length > content.length * 2)
-    ) {
-      content = recognized;
-      ocr = true;
+  try {
+    if (pdf) {
+      content = (
+        await convert("pdftotext", [...range, "-layout", "-", "-"], input)
+      )
+        .toString()
+        .trim();
     }
+    // Also OCR scanned pages with a selectable header.
+    const images =
+      pdf && content.length >= 80
+        ? (
+            await convert("pdfimages", [...range, "-list", "-"], input)
+          ).toString()
+        : "";
+    const scanned = images.split("\n").some((line) => {
+      const parts = line.trim().split(/\s+/);
+      return (
+        parts[2] === "image" && Number(parts[3]) * Number(parts[4]) >= 500000
+      );
+    });
+    if (!pdf || content.length < 80 || scanned) {
+      const png = pdf
+        ? await convert(
+            "pdftoppm",
+            [...range, "-singlefile", "-scale-to", "2400", "-png", "-"],
+            input,
+            24000000,
+          )
+        : await sharp(input, { limitInputPixels: 24000000 })
+            .rotate()
+            .resize({
+              width: 3000,
+              height: 3000,
+              fit: "inside",
+              withoutEnlargement: true,
+            })
+            .png()
+            .toBuffer();
+      const recognized = (
+        await convert("tesseract", ["stdin", "stdout", "-l", "spa"], png)
+      )
+        .toString()
+        .trim();
+      if (
+        recognized &&
+        (!content || scanned || recognized.length > content.length * 2)
+      ) {
+        content = recognized;
+        ocr = true;
+      }
+    }
+  } catch {
+    if (!content) throw new PageFailure(total);
   }
-  if (!content) throw new Invalid("Sin texto legible.");
+  // An empty page is a completed OCR attempt. A failed process is retried later.
+
   return {
     fileId: file.id,
     page,
     total,
     content: content.replaceAll("\0", ""),
-    ocr,
+    ocr: ocr || !content,
   };
 }
 async function indexed(file: Source, page: number) {
@@ -135,6 +147,7 @@ export async function readPage(
   const { content, ...source } = await indexed(file, page);
   return {
     ...source,
+    unreadable: !content,
     text: content.slice(offset, offset + 12000),
     nextOffset: content.length > offset + 12000 ? offset + 12000 : null,
   };
@@ -211,6 +224,12 @@ export async function searchPages(
     checked++;
     try {
       const record = await indexed(file, page);
+      if (!record.content)
+        unreadable.push({
+          ...source,
+          remainingPagesSkipped: false,
+          reason: "Sin texto legible",
+        });
       const hits = [];
       for (const line of record.content.split(/\r?\n/)) {
         const hit =
@@ -234,8 +253,16 @@ export async function searchPages(
         page++;
         continue;
       }
-    } catch {
-      unreadable.push({ ...source, remainingPagesSkipped: true });
+    } catch (error) {
+      unreadable.push({
+        ...source,
+        remainingPagesSkipped: !(error instanceof PageFailure),
+        reason: "No se pudo procesar",
+      });
+      if (error instanceof PageFailure && page < error.total) {
+        page++;
+        continue;
+      }
     }
     index++;
     page = 1;

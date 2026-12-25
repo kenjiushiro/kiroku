@@ -146,6 +146,7 @@ test("MCP por cuenta, lectura local, OCR de PDF escaneado y revocación", async 
     )
       .png()
       .toBuffer();
+    doc.addPage([1400, 400]);
     doc.addPage([1400, 400]).drawImage(await doc.embedPng(png));
     files.push({ name: "scan.pdf", buffer: Buffer.from(await doc.save()) });
   }
@@ -175,7 +176,10 @@ test("MCP por cuenta, lectura local, OCR de PDF escaneado y revocación", async 
   assert.deepEqual(await call("search_studies"), [study]);
   if (process.env.TEST_OCR) {
     const history = await call("get_lab_history", { analyte: "leucocitos" });
-    assert.deepEqual(history.unreadable, []);
+    assert.equal(history.unreadable.length, 1);
+    assert.equal(history.unreadable[0].page, 1);
+    assert.equal(history.unreadable[0].remainingPagesSkipped, false);
+    assert.equal(history.checked, 3);
     assert.equal(history.matches.length, 2);
     assert(history.matches.some((m: { ocr: boolean }) => m.ocr));
     assert.equal(
