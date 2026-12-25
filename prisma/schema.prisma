@@ -93,3 +93,14 @@ model Owner {
   email      String
   approvedAt DateTime @default(now())
 }
+
+model ShareGrant {
+  id           String    @id @default(uuid())
+  tokenHash    String    @unique
+  createdAt    DateTime  @default(now())
+  expiresAt    DateTime
+  revokedAt    DateTime?
+  lastAccessAt DateTime?
+  studies      Json
+  manifests    Json
+}

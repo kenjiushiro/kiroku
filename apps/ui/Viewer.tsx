@@ -14,6 +14,7 @@ import {
   FileText,
   Check,
   Pencil,
+  Share2,
   X,
   Maximize,
   Minimize,
@@ -231,6 +232,8 @@ export function Detail({
   visible,
   refresh,
   edit,
+  guest,
+  share,
   open,
 }: {
   s: Study;
@@ -238,7 +241,9 @@ export function Detail({
   visible: Study[];
   close: () => void;
   refresh: () => Promise<void>;
-  edit: () => void;
+  edit?: () => void;
+  guest?: string;
+  share?: () => void;
   open: (s: Study) => void;
 }) {
   const [idx, setIdx] = useState(!s.files.length && s.seriesCount ? -2 : 0),
@@ -285,7 +290,8 @@ export function Detail({
     [full, expand] = useState<boolean>();
   const loadingManifest = useRef(true);
   const [receipt, setReceipt] = useState("");
-  const endpoint = "/api/studies/" + s.id + "/dicom";
+  const base = (guest ? "/guest/" + guest + "/" : "/api/studies/") + s.id;
+  const endpoint = base + "/dicom";
   useEffect(() => {
     let current = true;
     api<SavedSeries[]>(endpoint)
@@ -479,15 +485,27 @@ export function Detail({
         >
           <ChevronRight />
         </button>
-        <button
-          aria-label="Editar o adjuntar"
-          className="primary"
-          disabled={!!progress}
-          onClick={edit}
-        >
-          <Pencil />
-          <span>Editar o adjuntar</span>
-        </button>
+        {share && (
+          <button
+            onClick={share}
+            disabled={!!progress}
+            aria-label="Compartir"
+            title="Compartir"
+          >
+            <Share2 />
+          </button>
+        )}
+        {edit && (
+          <button
+            aria-label="Editar o adjuntar"
+            className="primary"
+            disabled={!!progress}
+            onClick={edit}
+          >
+            <Pencil />
+            <span>Editar o adjuntar</span>
+          </button>
+        )}
         <button
           className="expand-study"
           aria-label={wide ? "Restaurar tamaño" : "Ampliar estudio"}
@@ -575,34 +593,38 @@ export function Detail({
               ),
             )}
           </section>
-          <input
-            hidden
-            ref={(el) => {
-              picker.current = el;
-              el?.setAttribute("webkitdirectory", "");
-            }}
-            type="file"
-            multiple
-            aria-label="Carpeta DICOM"
-            onChange={(e) => {
-              const files = Array.from(e.target.files ?? []);
-              e.target.value = "";
-              void read(files);
-            }}
-          />
-          <div className="dicom-open">
-            <button
-              onClick={() => picker.current?.click()}
-              disabled={!!progress}
-            >
-              <FolderOpen />
-              {folder ? "Cambiar carpeta DICOM" : "Abrir carpeta DICOM"}
-            </button>
-            <small>
-              {progress ||
-                "Vista previa local. Solo se importa al pulsar Guardar series. Usá datos sintéticos en la demo."}
-            </small>
-          </div>
+          {!guest && (
+            <>
+              <input
+                hidden
+                ref={(el) => {
+                  picker.current = el;
+                  el?.setAttribute("webkitdirectory", "");
+                }}
+                type="file"
+                multiple
+                aria-label="Carpeta DICOM"
+                onChange={(e) => {
+                  const files = Array.from(e.target.files ?? []);
+                  e.target.value = "";
+                  void read(files);
+                }}
+              />
+              <div className="dicom-open">
+                <button
+                  onClick={() => picker.current?.click()}
+                  disabled={!!progress}
+                >
+                  <FolderOpen />
+                  {folder ? "Cambiar carpeta DICOM" : "Abrir carpeta DICOM"}
+                </button>
+                <small>
+                  {progress ||
+                    "Vista previa local. Solo se importa al pulsar Guardar series. Usá datos sintéticos en la demo."}
+                </small>
+              </div>
+            </>
+          )}
           {error && <p role="alert">{error}</p>}
           {receipt && (
             <p className="dicom-receipt" role="status">
@@ -731,7 +753,7 @@ export function Detail({
           ) : f ? (
             <Preview
               key={f.id}
-              src={url(s, f)}
+              src={base + "/files/" + f.id}
               pdf={f.mime === "application/pdf"}
               toolbar={
                 <>
@@ -740,73 +762,79 @@ export function Detail({
                 </>
               }
               actions={
-                <div
-                  className={
-                    "row wrap attachment-actions" +
-                    (moving === f.id ? " moving" : "")
-                  }
-                >
-                  {moving === f.id ? (
-                    <>
-                      <select
-                        className="grow"
-                        aria-label="Estudio de destino"
-                        value={destination}
-                        onChange={(e) => setDestination(e.target.value)}
-                      >
-                        <option value="">Elegí el estudio de destino</option>
-                        {all
-                          .filter((r) => r.id !== s.id)
-                          .map((r) => (
-                            <option key={r.id} value={r.id}>
-                              {describe(r)}
-                            </option>
-                          ))}
-                      </select>
-                      <button
-                        disabled={!!progress}
-                        onClick={() => setMoving("")}
-                      >
-                        Cancelar
-                      </button>
-                      <button
-                        className="primary"
-                        disabled={!target || !!progress}
-                        onClick={() => changeFile(target)}
-                      >
-                        Mover
-                      </button>
-                    </>
-                  ) : (
-                    <details key={f.id}>
-                      <summary aria-label="Opciones del archivo">
-                        <Ellipsis />
-                      </summary>
-                      <div className="file-menu">
-                        {all.length > 1 && (
-                          <button
-                            disabled={!!progress}
-                            onClick={() => {
-                              setMoving(f.id);
-                              setDestination("");
-                            }}
-                          >
-                            <FolderInput />
-                            Mover a otro estudio
-                          </button>
-                        )}
-                        <button
-                          className="remove-file"
-                          disabled={!!progress}
-                          onClick={() => changeFile()}
+                guest ? (
+                  <a href={base + "/files/" + f.id} download={f.name}>
+                    Descargar
+                  </a>
+                ) : (
+                  <div
+                    className={
+                      "row wrap attachment-actions" +
+                      (moving === f.id ? " moving" : "")
+                    }
+                  >
+                    {moving === f.id ? (
+                      <>
+                        <select
+                          className="grow"
+                          aria-label="Estudio de destino"
+                          value={destination}
+                          onChange={(e) => setDestination(e.target.value)}
                         >
-                          <Trash2 />
-                          Eliminar adjunto
+                          <option value="">Elegí el estudio de destino</option>
+                          {all
+                            .filter((r) => r.id !== s.id)
+                            .map((r) => (
+                              <option key={r.id} value={r.id}>
+                                {describe(r)}
+                              </option>
+                            ))}
+                        </select>
+                        <button
+                          disabled={!!progress}
+                          onClick={() => setMoving("")}
+                        >
+                          Cancelar
                         </button>
-                      </div>
-                    </details>
-                  )}
-                </div>
+                        <button
+                          className="primary"
+                          disabled={!target || !!progress}
+                          onClick={() => changeFile(target)}
+                        >
+                          Mover
+                        </button>
+                      </>
+                    ) : (
+                      <details key={f.id}>
+                        <summary aria-label="Opciones del archivo">
+                          <Ellipsis />
+                        </summary>
+                        <div className="file-menu">
+                          {all.length > 1 && (
+                            <button
+                              disabled={!!progress}
+                              onClick={() => {
+                                setMoving(f.id);
+                                setDestination("");
+                              }}
+                            >
+                              <FolderInput />
+                              Mover a otro estudio
+                            </button>
+                          )}
+                          <button
+                            className="remove-file"
+                            disabled={!!progress}
+                            onClick={() => changeFile()}
+                          >
+                            <Trash2 />
+                            Eliminar adjunto
+                          </button>
+                        </div>
+                      </details>
+                    )}
+                  </div>
+                )
               }
             />
           ) : (

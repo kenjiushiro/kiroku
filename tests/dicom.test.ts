@@ -161,6 +161,46 @@ test("DICOM privado, orden espacial, reimportación, integridad y lotes atómico
   assert.equal(attempted.status, 404);
   assert.deepEqual(await (await read(base)).json(), manifest);
   assert.equal((await (await read(studyUrl)).json()).version, version);
+  // A later import must not expand a previously reviewed invitation.
+  const invitation = await fetch(origin + "/api/shares", {
+    method: "POST",
+    headers: { ...headers, cookie, "Content-Type": "application/json" },
+    body: JSON.stringify({
+      studies: [{ id: a.id, version }],
+      minutes: 10,
+      all: false,
+    }),
+  });
+  assert.equal(invitation.status, 201);
+  const grant = await invitation.json();
+  t.after(async () => {
+    await db.shareGrant.delete({ where: { id: grant.id } });
+  });
+  const access = await fetch(origin + "/guest", {
+    method: "POST",
+    headers: { ...headers, "Content-Type": "application/json" },
+    body: JSON.stringify({ token: grant.token }),
+  });
+  const guest = (suffix: string) =>
+    fetch(origin + "/guest/" + grant.id + "/" + a.id + "/dicom" + suffix, {
+      headers: { cookie: access.headers.get("set-cookie")!.split(";")[0] },
+    });
+  assert.deepEqual(
+    Buffer.from(
+      await (await guest("/" + result.series[0].slices[0].id)).arrayBuffer(),
+    ),
+    first,
+  );
+  assert.equal(
+    (await send(base, [slice(study, series, uid(), 7)])).status,
+    201,
+  );
+  const expanded = await (await read(base)).json();
+  const newSlice = expanded
+    .flatMap((group: { slices: { id: string }[] }) => group.slices)
+    .find((s: { id: string }) => !JSON.stringify(manifest).includes(s.id));
+  assert.deepEqual(await (await guest("")).json(), manifest);
+  assert.equal((await guest("/" + newSlice.id)).status, 404);
   const file = await read(url);
   assert.equal(file.status, 200);
   assert.equal(file.headers.get("content-type"), "application/dicom");

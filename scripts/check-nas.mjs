@@ -50,7 +50,15 @@ for (const flag of ["Secure", "HttpOnly", "SameSite=Lax", "Path=/"])
   assert(cookie?.includes(flag));
 const headers = { Origin: "https://" + host, "X-Kiroku": "1" };
 assert.equal((await get("/auth/demo", "POST", headers)).status, 404);
+const invitation = await get("/invitacion");
+assert.equal(invitation.status, 200);
+assert.match(invitation.headers["cache-control"], /no-store/);
+assert.equal(
+  (await get("/guest/00000000-0000-4000-8000-000000000000")).status,
+  404,
+);
 for (const path of [
+  "/api/shares",
   "/api/studies",
   "/api/studies/dicom-zip/00000000-0000-4000-8000-000000000000/0/1",
   "/api/studies/1",
@@ -65,5 +73,5 @@ for (const path of [
   }
 }
 console.log(
-  "Google disponible, cookie segura, demo desactivada y 18 solicitudes privadas denegadas.",
+  "Google disponible, cookie segura, demo desactivada y 21 solicitudes privadas denegadas.",
 );

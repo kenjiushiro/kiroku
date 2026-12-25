@@ -35,9 +35,9 @@ function view(s: Prisma.StudyGetPayload<{ include: typeof include }>): Study {
     }),
   };
 }
-export async function list() {
+export async function list(client: Prisma.TransactionClient = db) {
   return (
-    await db.study.findMany({
+    await client.study.findMany({
       include,
       orderBy: [{ date: { sort: "desc", nulls: "last" } }, { id: "desc" }],
     })

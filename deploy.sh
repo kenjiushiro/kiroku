@@ -34,7 +34,7 @@ git -c tar.umask=0022 archive "$revision" | docker build --label "org.opencontai
       ./node_modules/.bin/prisma migrate deploy
       node --import tsx apps/api/main.ts &
       node -e "let tries=45; (async()=>{while(tries--){try{await fetch(\"http://127.0.0.1:4317/auth/session\");return}catch{await new Promise(r=>setTimeout(r,1000))}}process.exit(1)})()"
-      node --import tsx --test tests/dicom.test.ts tests/google.test.ts tests/pdf.test.ts'
+      node --import tsx --test tests/dicom.test.ts tests/google.test.ts tests/pdf.test.ts tests/sharing.test.ts'
 )
 check_revision
 services=(app)

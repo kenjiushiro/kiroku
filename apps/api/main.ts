@@ -1,3 +1,4 @@
+import { Shares, Guest } from "./sharing.ts";
 import "reflect-metadata";
 import {
   Controller,
@@ -192,7 +193,7 @@ class Studies {
     return saveBatch([{ ...data, files }]);
   }
 }
-@Module({ controllers: [Studies] })
+@Module({ controllers: [Studies, Shares, Guest] })
 class App {}
 const app = await NestFactory.create(App, {
   logger: false,
@@ -201,6 +202,17 @@ const app = await NestFactory.create(App, {
 });
 const server = app.getHttpAdapter().getInstance() as express.Express;
 auth(server);
+server.get("/invitacion", (_, res) =>
+  res.sendFile("apps/ui/dist/index.html", {
+    root: process.cwd(),
+    cacheControl: false,
+    lastModified: false,
+  }),
+);
+server.use(
+  ["/api/shares", "/guest"],
+  express.json({ limit: "1mb", inflate: false }),
+);
 server.use(
   express.static("apps/ui/dist", { etag: false, lastModified: false }),
 );

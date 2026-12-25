@@ -1,4 +1,4 @@
-import React, { useEffect, useState, useRef } from "react";
+import React, { useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import {
   Activity,
@@ -17,7 +17,6 @@ import {
   ChevronRight,
   Paperclip,
   Building2,
-  X,
   Layers3,
   ArrowRight,
   FileText,
@@ -32,9 +31,11 @@ import {
   type Field,
 } from "../shared";
 import { api, url, region, format } from "./api";
+import { Modal } from "./Modal";
 import { Detail } from "./Viewer";
 import { Editor } from "./Editor";
 import "./style.css";
+import { Sharing, GuestView } from "./Sharing";
 const icons = [Layers3, FlaskConical, ScanLine, Microscope, Folder];
 const filters = [
   "type",
@@ -61,46 +62,7 @@ const months = [
 type Session = { mode: "demo" | "google"; owner: boolean; expires: number };
 const loginResult = new URLSearchParams(location.search).get("login");
 if (loginResult) history.replaceState(null, "", "/" + location.hash);
-function Modal({
-  detail,
-  title,
-  close,
-  children,
-}: {
-  detail?: boolean;
-  title: string;
-  close: () => void;
-  children: React.ReactNode;
-}) {
-  const ref = useRef<HTMLDialogElement>(null);
-  useEffect(() => {
-    const el = ref.current!;
-    el.showModal();
-    return () => el.close();
-  }, []);
-  return (
-    <dialog
-      ref={ref}
-      className={detail ? "study-dialog" : undefined}
-      onCancel={close}
-      aria-label={title}
-    >
-      {detail ? (
-        children
-      ) : (
-        <>
-          <div className="row modalTitle">
-            <h2 className="grow">{title}</h2>
-            <button onClick={close} aria-label="Cerrar">
-              <X />
-            </button>
-          </div>
-          <div className="body">{children}</div>
-        </>
-      )}
-    </dialog>
-  );
-}
+
 function Timeline({
   studies,
   open,
@@ -215,6 +177,7 @@ function Timeline({
   );
 }
 function App() {
+  const [sharing, setSharing] = useState<"new" | "manage">();
   const [session, setSession] = useState<Session>(),
     [studies, setStudies] = useState<Study[]>([]),
     [loaded, ready] = useState(false),
@@ -381,8 +344,28 @@ function App() {
           </section>
         ) : (
           <>
-            <div className="row heading">
+            {sharing && (
+              <Modal
+                title={sharing === "new" ? "Compartir estudios" : "Compartidos"}
+                close={() => setSharing(undefined)}
+              >
+                <Sharing
+                  studies={studies}
+                  visible={visible}
+                  initial={current}
+                  manage={sharing === "manage"}
+                />
+              </Modal>
+            )}
+            <div className="row heading wrap">
               <h1 className="grow">Historial médico</h1>
+              <button onClick={() => setSharing("manage")}>Compartidos</button>
+              <button
+                disabled={!studies.length}
+                onClick={() => setSharing("new")}
+              >
+                Compartir
+              </button>
               <button
                 aria-label="Importar estudio"
                 className="primary"
@@ -536,6 +519,7 @@ function App() {
                       visible={visible}
                       close={() => show()}
                       refresh={refresh}
+                      share={() => setSharing("new")}
                       edit={() => edit(true)}
                       open={show}
                     />
@@ -549,8 +533,20 @@ function App() {
     </>
   );
 }
-if (sessionStorage.returnHash) {
-  location.hash = sessionStorage.returnHash;
-  sessionStorage.removeItem("returnHash");
+const root = createRoot(document.getElementById("root")!);
+if (location.pathname === "/invitacion") {
+  let invitation = 0;
+  function showInvitation() {
+    const token = location.hash.slice(1);
+    history.replaceState(null, "", location.pathname);
+    root.render(<GuestView key={++invitation} token={token} />);
+  }
+  showInvitation();
+  window.addEventListener("hashchange", showInvitation);
+} else {
+  if (sessionStorage.returnHash) {
+    location.hash = sessionStorage.returnHash;
+    sessionStorage.removeItem("returnHash");
+  }
+  root.render(<App />);
 }
-createRoot(document.getElementById("root")!).render(<App />);

@@ -109,7 +109,7 @@ def file_name(key):
 def dump(z, schema, token):
     command = DB + ["pg_dump", "-U", "kiroku", "-d", "kiroku", "-Fc",
                     "--no-owner", "--no-acl", "--no-blobs", "--strict-names",
-                    "--schema", schema, "--snapshot", token]
+                    "--exclude-table-data", f'{schema}."ShareGrant"', "--schema", schema, "--snapshot", token]
     with sp.Popen(command, stdout=sp.PIPE, stderr=sp.DEVNULL) as p:
         try:
             with z.open("database.dump", "w", force_zip64=True) as dst:

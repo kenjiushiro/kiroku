@@ -1362,3 +1362,51 @@ canvas {
     margin: 3px 12px 8px;
   }
 }
+
+.sharing {
+  display: grid;
+  gap: 14px;
+  padding-block: 12px;
+}
+.sharing section,
+.choices label {
+  padding: 12px 0;
+  border-bottom: 1px solid var(--edge);
+}
+.sharing small {
+  display: block;
+  color: var(--muted);
+}
+.sharing > button {
+  height: auto;
+  text-align: left;
+  justify-content: flex-start;
+  padding: 15px;
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+.sharing summary {
+  cursor: pointer;
+  color: var(--a);
+}
+.choices {
+  max-height: 36dvh;
+  overflow: auto;
+}
+.choices label {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  cursor: pointer;
+}
+.choices input {
+  width: 20px;
+  height: 20px;
+  min-height: 0;
+  flex-shrink: 0;
+  accent-color: var(--a);
+}
+.sharing button[aria-pressed="true"] {
+  background: var(--tint);
+  color: var(--a);
+}

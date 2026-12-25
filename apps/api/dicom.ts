@@ -8,8 +8,11 @@ import { db } from "./catalog.ts";
 import { Invalid, storage } from "./storage.ts";
 import { sortSlices, maxFiles, maxBytes, maxFile } from "../dicom.ts";
 
-export async function manifest(studyId: string) {
-  const study = await db.study.findUniqueOrThrow({
+export async function manifest(
+  studyId: string,
+  client: Prisma.TransactionClient = db,
+) {
+  const study = await client.study.findUniqueOrThrow({
     where: { id: studyId },
     select: {
       series: {
@@ -82,7 +85,15 @@ export async function uploadDicom(
     let added: number;
     try {
       added = await db.$transaction(
-        (tx) => persistDicom(tx, studyId, files, written),
+        async (tx) => {
+          const count = await persistDicom(tx, studyId, files, written);
+          if (count)
+            await tx.study.update({
+              where: { id: studyId },
+              data: { version: { increment: 1 } },
+            });
+          return count;
+        },
         { timeout: 120000 },
       );
     } catch (e) {

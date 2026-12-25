@@ -46,7 +46,7 @@ Al guardar, se envían los cortes compatibles al servidor local. La migración 0
 Cada registro admite una resonancia por StudyInstanceUID. Podés completar una carga con más series de la misma resonancia. La API vuelve a leer los archivos, omite cortes idénticos y rechaza identificadores en conflicto o vinculados a otro estudio. No intenta identificar al paciente ni corregir los metadatos del estudio. Una carga fallida revierte las filas del lote. Tras un cierre abrupto podrían quedar temporales u originales huérfanos en disco. Conservá la base y los originales juntos.
 
 - Cambiá de serie en el selector. Cada serie arranca por el corte central. Navegá con el deslizador, las flechas, la rueda o un gesto vertical. Con zoom, arrastrá para desplazar. Ventana y nivel ajustan el contraste y el brillo. Restablecer vuelve al encuadre y ventana iniciales.
-- Podés alternar entre DICOM y las pestañas PDF e imagen. Cerrar la carpeta libera la vista previa. Las series guardadas siguen disponibles tras reiniciar. No hay acceso a los cortes por MCP ni enlaces de invitado. No está validado para diagnóstico.
+- Podés alternar entre DICOM y las pestañas PDF e imagen. Cerrar la carpeta libera la vista previa. Las series guardadas siguen disponibles tras reiniciar. No hay acceso a los cortes por MCP. No está validado para diagnóstico.
 - Alcance de esta versión: DICOM Part 10 monocromático, 8 o 16 bits asignados, una imagen por archivo, little endian explícito o implícito sin compresión, JPEG Lossless .57 y .70. Agrupación por UID de serie y orden por posición proyectada sobre la normal del plano. Si falta geometría consistente, se usa InstanceNumber. Se omiten duplicados y formatos incompatibles. Máximo 1500 archivos, 512 MiB en total, 20 MiB y 4 megapíxeles por imagen. Abrí solo carpetas de confianza.
 - El visor se carga bajo demanda. Se probó en Chrome de escritorio con dimensiones de pantalla móvil. El selector de directorios depende del navegador y del dispositivo. Una dependencia opcional del códec JPEG XL indica Node 24 como mínimo. Usá Node 24 para evitar el aviso de npm. JPEG XL está fuera del alcance actual.
 
@@ -60,6 +60,14 @@ node scripts/dicom-browser.mjs
 Para crear el estudio persistente de ejemplo una vez en una demo nueva, ejecutá `node --env-file=.env --import tsx scripts/dicom-saved.mjs --import`. Repetí sin `--import` tras reiniciar para verificar la reapertura de los cortes junto al PDF y JPEG. El generador asigna UID nuevos en cada ejecución.
 
 El generador crea siete series sintéticas con 139 cortes de 12 bits y JPEG Lossless SV1 en `.local/dicom-samples`. El test usa un perfil temporal de Chrome y compara píxeles en el orden espacial esperado, inverso al nombre de archivo.
+
+### Compartir estudios con un médico
+
+En una instalación existente ejecutá `npm run migrate` y recompilá. En el historial elegí **Compartir** o usá el ícono de compartir en el detalle de un estudio. Seleccioná estudios individuales, los resultados filtrados o todo el historial actual. Elegí de 1 minuto a 365 días, revisá el contenido y generá el enlace. Copialo antes de cerrar. **Compartidos** permite consultar la última apertura y revocar el permiso.
+
+Cualquier persona que reciba el enlace puede abrirlo sin cuenta y guardar los originales, incluidos los datos identificatorios dentro de PDF, imágenes y DICOM. Las etiquetas y fuentes internas se omiten. El enlace conserva los metadatos y la selección de archivos de ese momento. Un adjunto eliminado o movido deja de estar disponible en el estudio original. Para compartir cambios, revocá y generá otro enlace.
+
+Cada apertura inicia una sesión de hasta 30 minutos. Si se cierra, volvé a abrir el enlace mientras siga vigente. El servidor verifica el permiso en cada solicitud. Las copias ya recibidas no se pueden retirar. Los ZIP de respaldo excluyen los permisos para evitar reactivar enlaces revocados al restaurar. Los enlaces de loopback solo funcionan en el mismo equipo.
 
 ### Login privado local con Google
 
@@ -83,7 +91,7 @@ En el NAS, el perfil principal de Hermes puede [importar un estudio con múltipl
 
 ### Diferencias respecto del diseño objetivo
 
-Este primer incremento usa React y CSS, NestJS y Prisma. La búsqueda carga metadatos en memoria. Un estudio admite una región, un profesional y una institución. La extracción local reconoce campos etiquetados en la primera página del primer PDF de una carga nueva. Quedan pendientes OCR, aislamiento de parsers, auditoría completa, reintentos idempotentes, enlaces de invitados y la prueba externa en el NAS. En producción se exige Google. Falta revisar todos los controles antes de salir del entorno sintético.
+Este primer incremento usa React y CSS, NestJS y Prisma. La búsqueda carga metadatos en memoria. Un estudio admite una región, un profesional y una institución. La extracción local reconoce campos etiquetados en la primera página del primer PDF de una carga nueva. Quedan pendientes OCR, aislamiento de parsers, auditoría completa, reintentos idempotentes, modo de invitado sin descarga y la prueba externa en el NAS. En producción se exige Google. Falta revisar todos los controles antes de salir del entorno sintético.
 
 El [wireframe inicial](docs/wireframe.html) conserva la propuesta de invitados. Las siguientes secciones describen el objetivo de arquitectura, no el estado del servidor local.
 

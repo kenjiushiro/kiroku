@@ -1,6 +1,6 @@
 # Kiroku en KenjiNAS
 
-Destino público previsto `https://kiroku.kenjiushiro.com`. El acceso a los estudios queda reservado al dueño. El Compose del NAS arranca sin túnel. No publiques el puerto 4317, el de PostgreSQL ni el servidor de desarrollo de la Mac.
+Destino público previsto `https://kiroku.kenjiushiro.com`. El dueño puede habilitar acceso temporal a estudios seleccionados mediante enlaces de invitación. El Compose del NAS arranca sin túnel. No publiques el puerto 4317, el de PostgreSQL ni el servidor de desarrollo de la Mac.
 
 ## Preparar sin publicar
 
