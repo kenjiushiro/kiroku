@@ -1,184 +1,22 @@
 import { Agents } from "./Agents";
 import React, { useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
-import {
-  Activity,
-  FlaskConical,
-  ScanLine,
-  Microscope,
-  Folder,
-  Plus,
-  Moon,
-  Sun,
-  LogOut,
-  Search,
-  SlidersHorizontal,
-  List,
-  Table2,
-  ChevronRight,
-  Paperclip,
-  Building2,
-  Layers3,
-  ArrowRight,
-  FileText,
-} from "lucide-react";
-import {
-  categories,
-  labels,
-  matches,
-  sides,
-  type Study,
-  type Filters,
-  type Field,
-} from "../shared";
-import { api, url, region, format } from "./api";
-import { Modal } from "./Modal";
-import { Detail } from "./Viewer";
-import { Editor } from "./Editor";
+import { Activity, Moon, Sun, LogOut, ArrowRight } from "lucide-react";
+import type { Study } from "../shared";
+import { api } from "./api";
 import "./style.css";
-import { Sharing, GuestView } from "./Sharing";
-const icons = [Layers3, FlaskConical, ScanLine, Microscope, Folder];
-const filters = [
-  "type",
-  "physician",
-  "institution",
-  "specialty",
-  "region",
-  "side",
-] as Field[];
-const months = [
-  "ENE",
-  "FEB",
-  "MAR",
-  "ABR",
-  "MAY",
-  "JUN",
-  "JUL",
-  "AGO",
-  "SEP",
-  "OCT",
-  "NOV",
-  "DIC",
-];
-type Session = { mode: "demo" | "google"; owner: boolean; expires: number };
+import { GuestView } from "./Sharing";
+import { Studies } from "./Studies";
+type Session = {
+  navigation?: "pilot";
+  mode: "demo" | "google";
+  owner: boolean;
+  expires: number;
+};
 const loginResult = new URLSearchParams(location.search).get("login");
 if (loginResult) history.replaceState(null, "", "/" + location.hash);
 
-function Timeline({
-  studies,
-  open,
-  table,
-}: {
-  studies: Study[];
-  open: (s: Study) => void;
-  table: boolean;
-}) {
-  if (table)
-    return (
-      <div className="scroll panel">
-        <table>
-          <thead>
-            <tr>
-              {[
-                "Fecha",
-                "Estudio",
-                "Región",
-                "Institución",
-                "Profesional",
-                "Archivos",
-              ].map((h) => (
-                <th key={h}>{h}</th>
-              ))}
-            </tr>
-          </thead>
-          <tbody>
-            {studies.map((s) => (
-              <tr key={s.id} onClick={() => open(s)}>
-                <td>{format(s.date)}</td>
-                <td>
-                  <button>{s.type || "Sin tipo"}</button>
-                </td>
-                <td>{region(s) || "—"}</td>
-                <td>{s.institution || "—"}</td>
-                <td>{s.physician || "—"}</td>
-                <td>
-                  {s.files.length}
-                  {s.seriesCount > 0 && " · " + s.seriesCount + " series DICOM"}
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-    );
-  return (
-    <div className="timeline">
-      {studies.map((s, i) => {
-        const year = s.date?.slice(0, 4),
-          idx = categories.findIndex((c) => c === s.category) + 1,
-          Icon = icons[idx],
-          img = s.files.find((f) => f.mime.startsWith("image/"));
-        return (
-          <React.Fragment key={s.id}>
-            {(!i || year !== studies[i - 1].date?.slice(0, 4)) && (
-              <h2 className="year">{year ?? "Sin fecha"}</h2>
-            )}
-            <div className="entry">
-              <time>
-                {s.date ? (
-                  <>
-                    <strong>{s.date.slice(8)}</strong>
-                    {months[+s.date.slice(5, 7) - 1]}
-                  </>
-                ) : (
-                  "—"
-                )}
-              </time>
-              <button className="card" onClick={() => open(s)}>
-                <span className={"thumb c" + idx}>
-                  {img ? (
-                    <img loading="lazy" alt="" src={url(s, img)} />
-                  ) : (
-                    <>
-                      <FileText size={30} />
-                      <i>
-                        {s.files.length ? "PDF" : s.seriesCount ? "DCM" : "—"}
-                      </i>
-                    </>
-                  )}
-                </span>
-                <span className="grow">
-                  <strong>
-                    {s.type || "Sin tipo"}
-                    {s.region && <span className="region">{region(s)}</span>}
-                  </strong>
-                  <span className="place">
-                    <Building2 />
-                    {s.institution || "Institución sin indicar"}
-                    {s.seriesCount > 0 && (
-                      <span className="dicom-tag">DICOM · {s.seriesCount}</span>
-                    )}
-                  </span>
-                </span>
-                <span className={"badge c" + idx}>
-                  <Icon />
-                  {s.category ?? "Sin categoría"}
-                </span>
-                <span className="count">
-                  <Paperclip />
-                  {s.files.length}
-                </span>
-                <ChevronRight className="arrow" />
-              </button>
-            </div>
-          </React.Fragment>
-        );
-      })}
-    </div>
-  );
-}
 function App() {
-  const [sharing, setSharing] = useState<"new" | "manage">();
   const [session, setSession] = useState<Session>(),
     [studies, setStudies] = useState<Study[]>([]),
     [loaded, ready] = useState(false),
@@ -188,27 +26,11 @@ function App() {
       ? localStorage.theme === "dark"
       : matchMedia("(prefers-color-scheme:dark)").matches,
   );
-  const [f, set] = useState<Filters>({}),
-    [advanced, toggle] = useState(false),
-    [table, view] = useState(false),
-    [id, select] = useState(location.hash.split("/")[2]),
-    [editing, edit] = useState(false);
-  const update = (key: string, v: string) => set({ ...f, [key]: v });
-  const current = studies.find((s) => s.id === id);
-  const visible = studies.filter((s) => matches(s, f));
-  const active = Object.keys(f).filter(
-    (k) => !["q", "category"].includes(k) && f[k],
-  ).length;
   const refresh = () =>
     api<Study[]>("/api/studies").then((data) => {
       setStudies(data);
       ready(true);
     });
-  const show = (s?: Study) => {
-    location.hash = s ? "/study/" + s.id : "";
-    select(s?.id ?? "");
-    edit(false);
-  };
   useEffect(() => {
     document.documentElement.classList.toggle("dark", dark);
     localStorage.theme = dark ? "dark" : "light";
@@ -220,10 +42,6 @@ function App() {
         if (s.owner) await refresh();
       })
       .catch(() => fail("No se pudo cargar Kiroku."));
-    window.onhashchange = () => {
-      select(location.hash.split("/")[2] ?? "");
-      edit(false);
-    };
     window.onpageshow = (e) => {
       if (e.persisted) location.reload();
     };
@@ -308,7 +126,13 @@ function App() {
           )}
         </nav>
       </header>
-      <main>
+      <main
+        className={
+          session?.owner && session.navigation === "pilot"
+            ? "pilot-shell"
+            : undefined
+        }
+      >
         {error && <p role="alert">{error}</p>}
         {!session ? null : !session.owner ? (
           <section className="login panel">
@@ -346,189 +170,13 @@ function App() {
           </section>
         ) : (
           <>
-            {sharing && (
-              <Modal
-                title={sharing === "new" ? "Compartir estudios" : "Compartidos"}
-                close={() => setSharing(undefined)}
-              >
-                <Sharing
-                  studies={studies}
-                  visible={visible}
-                  initial={current}
-                  manage={sharing === "manage"}
-                />
-              </Modal>
-            )}
-            <div className="row heading wrap">
-              <h1 className="grow">Historial médico</h1>
-              <button onClick={() => setSharing("manage")}>Compartidos</button>
-              <button
-                disabled={!studies.length}
-                onClick={() => setSharing("new")}
-              >
-                Compartir
-              </button>
-              <button
-                aria-label="Importar estudio"
-                className="primary"
-                onClick={() => edit(true)}
-              >
-                <Plus />
-                Importar<span> estudio</span>
-              </button>
-            </div>
-            <div className="row tools">
-              <label className="row search grow">
-                <Search />
-                <input
-                  type="search"
-                  placeholder="Buscar estudios o profesionales"
-                  aria-label="Buscar estudios"
-                  value={f.q ?? ""}
-                  onChange={(e) => update("q", e.target.value)}
-                />
-              </label>
-              <button
-                className={advanced || active ? "active" : ""}
-                onClick={() => toggle(!advanced)}
-              >
-                <SlidersHorizontal />
-                Filtros {active || ""}
-              </button>
-              <div className="switch row">
-                <button
-                  aria-label="Cronología"
-                  aria-pressed={!table}
-                  onClick={() => view(false)}
-                >
-                  <List />
-                </button>
-                <button
-                  aria-label="Tabla"
-                  aria-pressed={table}
-                  onClick={() => view(true)}
-                >
-                  <Table2 />
-                </button>
-              </div>
-            </div>
-            {advanced && (
-              <section className="panel advanced">
-                <div className="grid">
-                  {["from", "to"].map((k, i) => (
-                    <label key={k}>
-                      {i ? "Hasta" : "Desde"}
-                      <input
-                        type="date"
-                        value={f[k] ?? ""}
-                        onChange={(e) => update(k, e.target.value)}
-                      />
-                    </label>
-                  ))}
-                  {filters.map((k) => (
-                    <label key={k}>
-                      {labels[k]}
-                      <select
-                        value={f[k] ?? ""}
-                        onChange={(e) => update(k, e.target.value)}
-                      >
-                        <option value="">Todos</option>
-                        {(k === "side"
-                          ? sides
-                          : [
-                              ...new Set(
-                                studies
-                                  .map((s) => s[k])
-                                  .filter(Boolean)
-                                  .map(String),
-                              ),
-                            ]
-                        ).map((v) => (
-                          <option key={v}>{v}</option>
-                        ))}
-                      </select>
-                    </label>
-                  ))}
-                </div>
-                <button onClick={() => set({})}>Limpiar filtros</button>
-              </section>
-            )}
-            <div className="row cats scroll">
-              {["Todos", ...categories].map((c, i) => {
-                const Icon = icons[i],
-                  v = i ? c : "";
-                return (
-                  <button
-                    key={c}
-                    aria-pressed={(f.category ?? "") === v}
-                    onClick={() => update("category", v)}
-                  >
-                    <Icon />
-                    {c}
-                  </button>
-                );
-              })}
-            </div>
-            {!loaded ? (
-              <p>Cargando…</p>
-            ) : visible.length ? (
-              <Timeline studies={visible} table={table} open={show} />
-            ) : (
-              <section className="empty panel">
-                {studies.length ? (
-                  <>
-                    <h2>No se encontraron estudios</h2>
-                    <button onClick={() => set({})}>
-                      Limpiar búsqueda y filtros
-                    </button>
-                  </>
-                ) : (
-                  <>
-                    <h2>Tu historial está vacío</h2>
-                    <p>Para empezar, usá el botón Importar estudio.</p>
-                  </>
-                )}
-              </section>
-            )}
-            {(editing || current) && (
-              <Modal
-                detail={!editing}
-                key={String(editing) + id}
-                title={
-                  editing
-                    ? current
-                      ? "Editar estudio"
-                      : "Importar estudio"
-                    : (current?.type ?? "Sin tipo")
-                }
-                close={() => (editing ? edit(false) : show())}
-              >
-                {editing ? (
-                  <Editor
-                    demo={session.mode === "demo"}
-                    s={current}
-                    done={async (rows) => {
-                      await refresh();
-                      set({});
-                      show(rows.length === 1 ? rows[0] : undefined);
-                    }}
-                  />
-                ) : (
-                  current && (
-                    <Detail
-                      s={current}
-                      all={studies}
-                      visible={visible}
-                      close={() => show()}
-                      refresh={refresh}
-                      share={() => setSharing("new")}
-                      edit={() => edit(true)}
-                      open={show}
-                    />
-                  )
-                )}
-              </Modal>
-            )}
+            <Studies
+              studies={studies}
+              loaded={loaded}
+              refresh={refresh}
+              demo={session.mode === "demo"}
+              pilot={session.navigation === "pilot"}
+            />
           </>
         )}
       </main>

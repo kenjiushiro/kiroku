@@ -15,6 +15,12 @@ npm run backup -- --profile demo
 npm run backup:verify -- .local/backups/NOMBRE.zip --profile demo
 ```
 
+## Ensayar la actualización del perfil médico
+
+Las copias nuevas incorporan al inventario las filas de `PatientProfile` y `ClinicalEntry` cuando existen. La verificación sigue admitiendo copias anteriores. El perfil clínico de un paciente es distinto del esquema de instalación (demo o privado). Los ZIP también incluyen los datos clínicos sin cifrar.
+
+Con un ZIP **sintético** de demo del esquema 007 o 009, ejecutá `python3 scripts/check-patients.py RUTA.zip`. El ensayo verifica la copia y restaura su base en un contenedor sin red. Desde 007 ejecuta 008 y 009, repite la asignación, compara el inventario histórico sin la columna nueva y verifica que haya un perfil por cuenta. Desde ambos orígenes aplica 010 y comprueba que el inventario de la etapa 2 permanezca intacto. No registra las migraciones en la instalación ni reemplaza la ejecución normal de Prisma.
+
 ## Copiar el perfil privado
 
 ```sh

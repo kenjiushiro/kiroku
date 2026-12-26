@@ -42,6 +42,7 @@ services:
       <<: *environment
       GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:?}
       KIROKU_ORIGIN: ${KIROKU_ORIGIN:?}
+      KIROKU_NAVIGATION: ${KIROKU_NAVIGATION:-classic}
       KIROKU_REGISTRATION: ${KIROKU_REGISTRATION:-closed}
       OWNER_EMAIL: ${OWNER_EMAIL:?}
     volumes:

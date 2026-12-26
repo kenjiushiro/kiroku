@@ -53,7 +53,7 @@ export async function get(id: string) {
     }),
   );
 }
-const link = (name: string) => {
+export const link = (name: string) => {
   const create = { accountId: accountId(), name };
   return {
     where: { accountId_name: create },
@@ -132,6 +132,12 @@ export async function saveBatch(
     return await db.$transaction(
       async (tx) => {
         const results = [];
+        const patient = prepared.some((job) => !job.old)
+          ? await tx.patientProfile.findUniqueOrThrow({
+              where: { accountId: accountId() },
+              select: { id: true },
+            })
+          : null;
         for (const {
           old,
           data,
@@ -166,7 +172,12 @@ export async function saveBatch(
                 include,
               })
             : await tx.study.create({
-                data: { accountId: accountId(), ...data, ...relations },
+                data: {
+                  accountId: accountId(),
+                  profileId: patient!.id,
+                  ...data,
+                  ...relations,
+                },
                 include,
               });
           if (dicom?.length) {

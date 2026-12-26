@@ -40,10 +40,13 @@ def run(command, **kwargs):
     return sp.run(command, check=True, stderr=sp.DEVNULL, **kwargs)
 
 
-def inventory_sql(schema, accounts=True):
+def inventory_sql(schema, accounts=True, patients=False, events=False):
     # One digest per table, including relational keys and metadata, in stable order.
     tables = []
-    for name in TABLES + (("Account",) if accounts else ()):
+    extra = ("PatientProfile", "ClinicalEntry") if patients else ()
+    if events:
+        extra += ("CareEvent", "EventStudy")
+    for name in TABLES + (("Account",) if accounts else ()) + extra:
         tables.append(f"""
           SELECT '{name}' AS name, json_build_array(count(*),
             encode(sha256(convert_to(coalesce(string_agg(
@@ -79,12 +82,17 @@ def snapshot(schema):
             SET LOCAL TIME ZONE 'UTC';
             SELECT pg_export_snapshot();
             SHOW server_version_num;
-            """ + inventory_sql(schema)
-            p.stdin.write(sql.encode())
+            """ + f"""SELECT to_regclass('{schema}."PatientProfile"') IS NOT NULL;
+            SELECT to_regclass('{schema}."CareEvent"') IS NOT NULL;"""
+            p.stdin.write((sql+"\n").encode())
             p.stdin.flush()
             token, version = line(p), int(line(p))
             require(re.fullmatch(r"[0-9A-Fa-f-]+", token) and version // 10000 == 17,
                     "Se requiere PostgreSQL 17 y una instantánea válida.")
+            patients = line(p) == "t"
+            events = line(p) == "t"
+            p.stdin.write((inventory_sql(schema, patients=patients, events=events) + "\n").encode())
+            p.stdin.flush()
             yield token, version, json.loads(line(p))
         finally:
             p.stdin.close()
@@ -186,7 +194,8 @@ def restore_database(folder, profile, expected):
         with (folder / "database.dump").open("rb") as src:
             run(cmd + ["pg_restore", "-U", "kiroku", "-d", "kiroku", "--exit-on-error",
                        "--single-transaction", "--no-owner", "--no-acl"], stdin=src, stdout=sp.DEVNULL)
-        sql = "SET TIME ZONE 'UTC';" + inventory_sql(schema, "Account" in expected["tables"])
+        sql = "SET TIME ZONE 'UTC';" + inventory_sql(schema, "Account" in expected["tables"],
+            "PatientProfile" in expected["tables"], "CareEvent" in expected["tables"])
         actual = json.loads(run(cmd + PSQL, input=sql.encode(), stdout=sp.PIPE).stdout)
         require(actual == expected, "Los metadatos restaurados difieren de la copia.")
         count = run(cmd + PSQL + ["-c", f"""SELECT count(*) FROM pg_tables WHERE

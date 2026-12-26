@@ -22,6 +22,12 @@ Destino público previsto `https://kiroku.example.org`. El dueño puede habilita
 sh scripts/nas.sh ps -a
 ```
 
+## Navegación y perfil médico
+
+La etapa 3 requiere las migraciones hasta 010 inclusive tanto en modo clásico como en piloto. Seguí el procedimiento de actualización con respaldo verificado antes de iniciar la imagen nueva. Revisá que el servicio de migraciones haya terminado bien. Cambiar la opción de navegación deja los datos y las relaciones intactos. No borres las columnas para volver a la vista clásica.
+
+Con la versión actual instalada, agregá `KIROKU_NAVIGATION=pilot` a `.env.nas` para abrir Resumen al iniciar sesión. Para volver a la vista clásica, quitá esa línea o usá `classic`. En ambos casos recreá solo la aplicación con `sh scripts/nas.sh up -d --no-deps --no-build --force-recreate app`. El reinicio termina las sesiones activas. La opción no modifica la base ni el formato de las invitaciones.
+
 ## Publicación después de revisar los controles
 
 Creá un [Cloudflare Tunnel administrado](https://developers.cloudflare.com/cloudflare-one/networks/connectors/cloudflare-tunnel/get-started/create-remote-tunnel/) exclusivo para Kiroku. En la ruta de aplicación publicada apuntá `kiroku.example.org` a **HTTP** `http://app:4317`. Mantené el Host original. Forzá HTTPS en el borde. El conector corre en la misma red Docker que la app. No uses localhost como destino.

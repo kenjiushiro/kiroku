@@ -1,3 +1,5 @@
+import { Events } from "./history.ts";
+import { PatientController } from "./patient.ts";
 import { Agents } from "./agents.ts";
 import { accountId } from "./account.ts";
 import { Shares, Guest } from "./sharing.ts";
@@ -195,7 +197,9 @@ class Studies {
     return saveBatch([{ ...data, files }]);
   }
 }
-@Module({ controllers: [Studies, Shares, Guest, Agents] })
+@Module({
+  controllers: [Studies, Shares, Guest, Agents, PatientController, Events],
+})
 class App {}
 const app = await NestFactory.create(App, {
   logger: false,
@@ -213,7 +217,7 @@ server.get("/invitacion", (_, res) =>
   }),
 );
 server.use(
-  ["/api/agents", "/api/shares", "/guest"],
+  ["/api/agents", "/api/shares", "/guest", "/api/patient", "/api/events"],
   express.json({ limit: "1mb", inflate: false }),
 );
 server.use(

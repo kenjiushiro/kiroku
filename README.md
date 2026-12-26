@@ -20,6 +20,41 @@ Para un NAS usá la [guía de producción con Cloudflare Tunnel y Google](docs/n
 
 Seguí la [guía de copia y recuperación](docs/backups.md) para probar con `npm run backup:drill` y recuperar una instalación. `npm run backup` usa el perfil privado incluso si la interfaz está en modo demo. Para copiar sólo ejemplos usá `npm run backup -- --profile demo`. Las copias son manuales.
 
+Para probar una versión sin modificar la base local, ejecutá `npm run test:baseline`. Consultá los [requisitos y la referencia de regresión](docs/etapa-0.md).
+
+### Perfil médico y navegación opcional
+
+**Si venís de la etapa 2**, esta versión requiere la migración 010. Desde la etapa 1 también se aplican 008 y 009. La actualización es necesaria incluso en la vista clásica. Con PostgreSQL activo y el servidor detenido, [creá y verificá las copias](docs/backups.md) de los esquemas que uses. En una actualización local ejecutá lo siguiente antes de iniciar la app.
+
+```sh
+npx prisma generate
+npm run migrate
+npm run build
+```
+
+El migrador local actualiza demo y privado. Se crea un perfil principal por cuenta. Los estudios conservan sus IDs y se asocian a ese perfil sin interpretar los archivos. Si archivaste estudios de personas distintas, revisá su pertenencia antes de usar el resumen. Todavía no hay perfiles familiares ni traslado entre personas.
+
+En el piloto, **Perfil** permite editar datos personales, cobertura, contacto, alergias y reacciones, medicación, condiciones, antecedentes y hábitos. Registrá peso y altura en **Mediciones** con su fecha. El resumen toma los últimos valores de cada tipo y calcula el IMC cuando hay ambos. Las fechas visibles permiten distinguir mediciones de días distintos.
+
+**Emergencia** muestra una versión para imprimir con identidad, grupo, alergias, medicación activa, condiciones actuales, contacto y cobertura. Revisá los datos y las notas incluidas antes de imprimir. No se almacena una copia sin conexión. La ficha está limitada a la sesión del titular y no forma parte de los enlaces a estudios ni de las herramientas de agentes. En demo cualquier usuario local puede entrar como titular. Usá exclusivamente datos sintéticos.
+
+
+En **Historial** se ordenan los estudios, los registros del perfil y los eventos por fecha, con los registros sin fecha al final. El navegador arma páginas de 12 resultados a partir de los datos cargados. Desde **Agregar** podés registrar consultas, síntomas, tratamientos, cirugías e internaciones, o abrir el editor habitual de estudios. Podés indicar la fuente, separar indicaciones documentadas de notas personales y vincular estudios existentes a una consulta. Si editás la fecha del estudio, cambia de lugar en la cronología.
+
+La búsqueda del Resumen abre el Historial. Buscá por metadatos y combiná filtros de tipo, año, especialidad, profesional e institución. El **Directorio** permite ir a los registros de un profesional o una institución. La búsqueda por contenido de documentos queda para la etapa 9. En celular, accedé a **Compartidos** desde **Estudios**.
+
+La vista clásica sigue siendo la predeterminada. Con la base local ya preparada, iniciá el piloto con el servidor anterior detenido.
+
+```sh
+KIROKU_NAVIGATION=pilot npm run dev
+```
+
+Después de iniciar sesión, abrí **Resumen** para consultar los cinco últimos estudios con fecha, acceder a los que todavía no tienen fecha o buscar por categoría. **Estudios** mantiene el catálogo, los filtros, la tabla, el editor y el visor. En pantallas angostas, **Agregar** abre el importador. **Compartidos** permite administrar enlaces. El acceso a agentes sigue en la cabecera de sesiones privadas.
+
+El piloto tiene las rutas `/#/summary`, `/#/history`, `/#/studies`, `/#/profile` y `/#/emergency`. Los enlaces `/#/study/<id>` y `/invitacion` mantienen su formato. Al cerrar un estudio o volver con Atrás se conserva el estado de la lista en la pestaña. Al recargar se vuelve a abrir el detalle de la URL. Las búsquedas y los filtros se mantienen en memoria y se reinician al recargar.
+
+Para volver al catálogo clásico, reiniciá con `KIROKU_NAVIGATION=classic npm start`. Si configurás la variable en `.env`, alcanza con quitarla y reiniciar. Esta opción se aplica a todas las sesiones del servidor una vez recargada la página. Cambiar de vista no revierte migraciones ni elimina datos.
+
 ### Qué podés probar
 
 - Filtrá por «Hombro», abrí la resonancia, alterná entre informe y captura y consultá la radiografía anterior. Probá tabla, tema oscuro y edición. Los enlaces privados usan el formato `/#/study/<id>`.

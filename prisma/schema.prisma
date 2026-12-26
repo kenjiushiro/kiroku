@@ -8,6 +8,9 @@ datasource db {
 }
 
 model Study {
+  eventLinks    EventStudy[]
+  profileId     String
+  profile       PatientProfile    @relation(fields: [profileId, accountId], references: [id, accountId], onDelete: Restrict, onUpdate: Restrict)
   accountId     Int
   account       Account           @relation(fields: [accountId], references: [id])
   id            String            @id @default(uuid())
@@ -30,15 +33,17 @@ model Study {
   dicomUid      String?
   series        Series[]
 
+  @@unique([id, profileId, accountId])
   @@unique([accountId, dicomUid])
   @@unique([id, accountId])
   @@index([accountId, date, id])
 }
 
 model Institution {
+  events    CareEvent[]
   accountId Int
-  account   Account @relation(fields: [accountId], references: [id])
-  id        String  @id @default(uuid())
+  account   Account     @relation(fields: [accountId], references: [id])
+  id        String      @id @default(uuid())
   name      String
   studies   Study[]
 
@@ -47,9 +52,10 @@ model Institution {
 }
 
 model Physician {
+  events    CareEvent[]
   accountId Int
-  account   Account @relation(fields: [accountId], references: [id])
-  id        String  @id @default(uuid())
+  account   Account     @relation(fields: [accountId], references: [id])
+  id        String      @id @default(uuid())
   name      String
   studies   Study[]
 
@@ -58,9 +64,10 @@ model Physician {
 }
 
 model AnatomicalRegion {
+  events    CareEvent[]
   accountId Int
-  account   Account @relation(fields: [accountId], references: [id])
-  id        String  @id @default(uuid())
+  account   Account     @relation(fields: [accountId], references: [id])
+  id        String      @id @default(uuid())
   name      String
   studies   Study[]
 
@@ -140,6 +147,7 @@ model ShareGrant {
 }
 
 model Account {
+  patient              PatientProfile?
   agents               AgentGrant[]
   id                   Int                @id @default(autoincrement())
   owner                Owner?
@@ -177,4 +185,72 @@ model DocumentPage {
   ocr        Boolean
 
   @@id([fileId, page])
+}
+
+model PatientProfile {
+  events    CareEvent[]
+  id        String          @id @default(dbgenerated("(gen_random_uuid())::text"))
+  accountId Int             @unique
+  account   Account         @relation(fields: [accountId], references: [id], onDelete: Cascade, onUpdate: Restrict)
+  identity  Json            @default("{}")
+  version   Int             @default(1)
+  createdAt DateTime        @default(now())
+  updatedAt DateTime        @default(now()) @updatedAt
+  studies   Study[]
+  entries   ClinicalEntry[]
+
+  @@unique([id, accountId])
+}
+
+model ClinicalEntry {
+  id        String         @id @default(uuid())
+  accountId Int
+  profileId String
+  profile   PatientProfile @relation(fields: [profileId, accountId], references: [id, accountId], onDelete: Cascade, onUpdate: Restrict)
+  kind      String
+  date      DateTime?      @db.Date
+  source    String
+  data      Json
+  createdAt DateTime       @default(now())
+  updatedAt DateTime       @default(now()) @updatedAt
+
+  @@index([profileId, kind, date])
+}
+
+model CareEvent {
+  id            String            @id @default(uuid())
+  accountId     Int
+  profileId     String
+  profile       PatientProfile    @relation(fields: [profileId, accountId], references: [id, accountId], onDelete: Cascade, onUpdate: Restrict)
+  physicianId   String?
+  physician     Physician?        @relation(fields: [physicianId, accountId], references: [id, accountId], onDelete: Restrict, onUpdate: Restrict)
+  institutionId String?
+  institution   Institution?      @relation(fields: [institutionId, accountId], references: [id, accountId], onDelete: Restrict, onUpdate: Restrict)
+  regionId      String?
+  region        AnatomicalRegion? @relation(fields: [regionId, accountId], references: [id, accountId], onDelete: Restrict, onUpdate: Restrict)
+  specialty     String
+  kind          String
+  title         String
+  date          DateTime?         @db.Date
+  details       Json
+  version       Int               @default(1)
+  createdAt     DateTime          @default(now())
+  updatedAt     DateTime          @default(now()) @updatedAt
+  links         EventStudy[]
+
+  @@unique([id, profileId, accountId])
+  @@index([profileId, date, kind, id])
+}
+
+model EventStudy {
+  id        String    @id @default(uuid())
+  accountId Int
+  profileId String
+  eventId   String
+  studyId   String
+  event     CareEvent @relation(fields: [eventId, profileId, accountId], references: [id, profileId, accountId], onDelete: Cascade, onUpdate: Restrict)
+  study     Study     @relation(fields: [studyId, profileId, accountId], references: [id, profileId, accountId], onDelete: Cascade, onUpdate: Restrict)
+
+  @@unique([eventId, studyId])
+  @@index([studyId])
 }

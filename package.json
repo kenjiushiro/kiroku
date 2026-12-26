@@ -19,7 +19,8 @@
     "backup": "python3 scripts/backup.py create",
     "backup:drill": "python3 scripts/backup_drill.py",
     "backup:verify": "python3 scripts/backup.py verify",
-    "restore": "python3 scripts/backup.py restore"
+    "restore": "python3 scripts/backup.py restore",
+    "test:baseline": "python3 scripts/baseline.py"
   },
   "devDependencies": {
     "@cornerstonejs/jpeg-lossless-decoder-js": "2.2.1",

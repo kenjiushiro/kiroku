@@ -134,7 +134,15 @@ export function installAuth(app: Express, google: Google | null) {
     next();
   });
   app.get("/auth/session", (_, res) =>
-    res.json({ mode, owner: res.locals.owner, expires: res.locals.expires }),
+    res.json({
+      mode,
+      owner: res.locals.owner,
+      expires: res.locals.expires,
+      navigation:
+        res.locals.owner && process.env.KIROKU_NAVIGATION === "pilot"
+          ? "pilot"
+          : undefined,
+    }),
   );
   if (!google) {
     app.post("/auth/demo", (req, res) => {

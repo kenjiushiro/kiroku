@@ -1,0 +1,246 @@
+.patient {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 18px;
+  overflow-wrap: anywhere;
+}
+.patient a {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--a);
+  text-decoration: none;
+  font-weight: 600;
+  font-size: 14px;
+  min-height: 40px;
+  border-radius: 9px;
+}
+.patient a:hover {
+  background: var(--hover);
+}
+.patient-id {
+  display: flex;
+  gap: 16px;
+  align-items: center;
+  flex-wrap: wrap;
+  padding: 20px;
+}
+.patient-avatar,
+.key-icon {
+  width: 48px;
+  height: 48px;
+  background: var(--tint);
+  color: var(--a);
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  flex: none;
+}
+.patient-avatar svg {
+  width: 25px;
+  height: 25px;
+}
+.patient-name {
+  flex: 1 1 150px;
+  min-width: 0;
+}
+.patient .patient-name h2 {
+  font-size: 19px;
+  line-height: 1.35;
+}
+.patient-stat,
+.patient a.patient-stat {
+  display: grid;
+  gap: 2px;
+  color: var(--fg);
+  font-size: 14px;
+  border-left: 1px solid var(--edge);
+  border-radius: 0;
+  padding-left: 14px;
+}
+.patient small {
+  display: block;
+  font-size: 12px;
+  font-weight: 400;
+}
+.overview .patient {
+  gap: 0;
+}
+.patient-links {
+  margin: 0 18px;
+}
+.patient-links a {
+  padding-inline: 6px;
+}
+.key-data {
+  border-top: 1px solid var(--edge);
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  padding: 10px;
+  gap: 5px;
+}
+.key-line,
+.patient a.key-line {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  font-size: 14px;
+  padding: 12px;
+  color: var(--fg);
+}
+.key-icon {
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+}
+.key-icon.allergy {
+  color: #ab4523;
+  background: #ffede5;
+}
+.dark .key-icon.allergy {
+  color: #ffb699;
+  background: #492f24;
+}
+.key-icon.medication {
+  color: #385fa8;
+  background: #e8efff;
+}
+.dark .key-icon.medication {
+  color: #aacaff;
+  background: #243754;
+}
+.key-detail {
+  display: block;
+  font-size: 13px;
+  font-weight: 400;
+  color: var(--muted);
+  margin-top: 3px;
+}
+.key-line > svg {
+  width: 15px;
+  color: var(--muted);
+}
+.patient-list,
+.emergency article {
+  padding: 20px;
+}
+.patient-list fieldset {
+  padding: 0;
+  border: none;
+  margin: 0;
+  min-width: 0;
+}
+.patient-list dt {
+  color: var(--muted);
+  font-size: 13px;
+}
+.patient-list dd {
+  margin: 3px 0 0;
+  font-weight: 550;
+}
+.patient-entry {
+  border-top: 1px solid var(--edge);
+  margin-top: 16px;
+  padding-top: 16px;
+}
+.patient-entry p {
+  margin: 4px 0;
+}
+.patient-actions {
+  margin-top: 16px;
+}
+.profile-tabs {
+  display: flex;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+.profile-tabs a {
+  color: var(--muted);
+  padding: 6px 12px;
+}
+.profile-tabs a[aria-current] {
+  background: var(--tint);
+  color: var(--a);
+}
+.emergency .patient-id {
+  padding: 0 0 18px;
+}
+.emergency .key-data {
+  grid-template-columns: 1fr;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--edge);
+  margin-bottom: 18px;
+}
+.emergency .key-detail {
+  color: var(--fg);
+  font-size: 16px;
+}
+.emergency h2 {
+  font-size: 17px;
+}
+@media (max-width: 850px) {
+  .patient .key-data {
+    grid-template-columns: 1fr;
+  }
+  .patient a.key-line {
+    padding: 10px;
+  }
+  .overview .patient > .row > .grow {
+    flex-basis: 100%;
+  }
+  .patient-links {
+    margin: -14px 12px 8px;
+  }
+  .patient-id {
+    gap: 12px;
+    padding: 16px;
+  }
+  .patient-name {
+    flex-basis: calc(100% - 68px);
+  }
+  .patient-stat,
+  .patient a.patient-stat {
+    padding-left: 7px;
+  }
+  .patient-list {
+    padding: 14px;
+  }
+  .profile-tabs a {
+    padding: 6px 9px;
+    font-size: 13px;
+  }
+  .pilot-nav button {
+    min-width: 0;
+    font-size: 10px;
+  }
+}
+@media print {
+  body:has(.emergency) :is(header, .pilot-nav, button, a, dialog) {
+    display: none !important;
+  }
+  body:has(.emergency),
+  body:has(.emergency) #root {
+    color-scheme: light;
+    --fg: #172633;
+    --muted: #364959;
+    --paper: white;
+    --bg: white;
+    background: white;
+    color: var(--fg);
+  }
+  body:has(.emergency)
+    :is(.pilot-shell, .pilot-content, .emergency, .key-data) {
+    display: block;
+    width: auto;
+    min-height: 0;
+    padding: 0;
+  }
+  .emergency article {
+    border: 0;
+    padding: 20px 0;
+    box-shadow: none;
+  }
+  .emergency .key-detail {
+    break-inside: avoid;
+  }
+}
